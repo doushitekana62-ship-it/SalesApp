@@ -1170,17 +1170,26 @@ function employeeAssign_(payload) {
   return {assigned:true,id:id};
 }
 function employeeUpdateAssignment_(payload) {
-  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user); const t=employeeTable_("assignments"),id=String(payload.assignmentId||""),status=String(payload.status||"").toUpperCase();
+  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user);
+  const id=String(payload.assignmentId||""),status=String(payload.status||"").toUpperCase();
   if(!["ASSIGNED","IN_PROGRESS","ON_HOLD","COMPLETED","CANCELLED"].includes(status))throw new Error("Status penugasan tidak valid.");
-  const i=t.rows.findIndex(r=>String(r[t.map.ASSIGNMENT_ID])===id);if(i<0)throw new Error("Penugasan tidak ditemukan.");
-  const old=t.rows[i],isOwner=String(old[t.map.USER_ID])===user.userId;
-  const isAdmin=String(user.role).toUpperCase()==="ADMIN",isHead=/DIVISION_HEAD|HEAD_OF_DIVISION|KEPALA_DIVISI/.test(String(user.role).toUpperCase());
-  if(!isOwner&&!isAdmin&&!(isHead&&String(old[t.map.DIVISION]).toUpperCase()===String(user.division).toUpperCase()))throw new Error("Tidak memiliki izin mengubah penugasan ini.");
-  const values=old.slice();values[t.map.ASSIGNMENT_STATUS]=status;values[t.map.COMPLETION_NOTE]=String(payload.note||"");values[t.map.IS_ACTIVE]=!["COMPLETED","CANCELLED"].includes(status);values[t.map.UPDATED_AT]=new Date();
-  if(status==="COMPLETED")values[t.map.ACTUAL_END_DATE]=new Date();
-  const rowNo=i+2;t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);
-  employeeAuditChanges_(user,t.name,rowNo,old,values,t.map);return {updated:true};
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  let t,rowNo,old,values;
+  try {
+    t=employeeTable_("assignments");
+    const i=t.rows.findIndex(r=>String(r[t.map.ASSIGNMENT_ID])===id);if(i<0)throw new Error("Penugasan tidak ditemukan.");
+    old=t.rows[i];
+    const isOwner=String(old[t.map.USER_ID])===user.userId;
+    const isAdmin=String(user.role).toUpperCase()==="ADMIN",isHead=/DIVISION_HEAD|HEAD_OF_DIVISION|KEPALA_DIVISI/.test(String(user.role).toUpperCase());
+    if(!isOwner&&!isAdmin&&!(isHead&&String(old[t.map.DIVISION]).toUpperCase()===String(user.division).toUpperCase()))throw new Error("Tidak memiliki izin mengubah penugasan ini.");
+    values=old.slice();values[t.map.ASSIGNMENT_STATUS]=status;values[t.map.COMPLETION_NOTE]=String(payload.note||"");values[t.map.IS_ACTIVE]=!["COMPLETED","CANCELLED"].includes(status);values[t.map.UPDATED_AT]=new Date();
+    if(status==="COMPLETED")values[t.map.ACTUAL_END_DATE]=new Date();
+    rowNo=i+2;t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);
+  } finally {lock.releaseLock();}
+  employeeAuditChanges_(user,t.name,rowNo,old,values,t.map);
+  return {updated:true};
 }
+
 function employeeHistory_(payload) {
   const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user); const isAdmin=String(user.role).toUpperCase()==="ADMIN";
   const targetId=String(payload.userId||user.userId);
