@@ -1119,21 +1119,27 @@ function employeeDateKey_(value) {
   return String(value||"").trim().slice(0,10);
 }
 function employeeSaveAttendance_(payload) {
-  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user); const t=employeeTable_("attendance"),d=payload.data||{};
-  const date=String(d.ATTENDANCE_DATE||"").trim(),status=String(d.PRESENCE_STATUS||"").toUpperCase();
+  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user);
+  const d=payload.data||{},date=String(d.ATTENDANCE_DATE||"").trim(),status=String(d.PRESENCE_STATUS||"").toUpperCase();
   if(!date||!["OFFICE","EXTERNAL_VISIT","LEAVE","SICK","OFF"].includes(status))throw new Error("Tanggal atau status kehadiran tidak valid.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
-  try{
-    const i=t.rows.findIndex(r=>String(r[t.map.USER_ID])===user.userId&&employeeDateKey_(r[t.map.ATTENDANCE_DATE])===date);
-    const values=i>=0?t.rows[i].slice():new Array(t.sheet.getLastColumn()).fill("");
+  let t,rowNo,i,old=null,values;
+  try {
+    t=employeeTable_("attendance");
+    i=t.rows.findIndex(r=>String(r[t.map.USER_ID])===user.userId&&employeeDateKey_(r[t.map.ATTENDANCE_DATE])===date);
+    old=i>=0?t.rows[i]:null;
+    values=old?old.slice():new Array(t.sheet.getLastColumn()).fill("");
     const set=(k,v)=>values[t.map[k]]=v;
     set("ATTENDANCE_ID",i>=0?values[t.map.ATTENDANCE_ID]:Utilities.getUuid());set("ATTENDANCE_DATE",new Date(date+"T12:00:00"));
     set("USER_ID",user.userId);set("EMPLOYEE_NAME",user.fullName);set("DIVISION",user.division);set("PRESENCE_STATUS",status);set("NOTE",String(d.NOTE||""));set("UPDATED_AT",new Date());
-    const rowNo=i>=0?i+2:t.sheet.getLastRow()+1;t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);
-    if(i>=0)employeeAuditChanges_(user,t.name,rowNo,t.rows[i],values,t.map);else audit_("EMPLOYEE_ATTENDANCE_CREATE",user,"RECORD",values[t.map.ATTENDANCE_ID],"","Created",{sheetName:t.name,rowNumber:rowNo,fieldKey:"RECORD"});
-    return {saved:true};
-  }finally{lock.releaseLock();}
+    rowNo=i>=0?i+2:t.sheet.getLastRow()+1;
+    t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);
+  } finally {lock.releaseLock();}
+  if(old)employeeAuditChanges_(user,t.name,rowNo,old,values,t.map);
+  else audit_("EMPLOYEE_ATTENDANCE_CREATE",user,"RECORD",values[t.map.ATTENDANCE_ID],"","Created",{sheetName:t.name,rowNumber:rowNo,fieldKey:"RECORD"});
+  return {saved:true};
 }
+
 function employeeSaveVisit_(payload) {
   const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user); const t=employeeTable_("visits"),d=payload.data||{};
   const date=String(d.VISIT_DATE||"").trim();if(!date||!String(d.CUSTOMER||"").trim())throw new Error("Tanggal dan customer wajib diisi.");
