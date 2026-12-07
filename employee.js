@@ -5,12 +5,23 @@
   let sessionToken=sessionStorage.getItem("salesapp_session")||"";
   let employeeData=null;
   const request=async(action,payload={})=>{
+    if(!API||API.includes("PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL"))throw new Error("API belum dikonfigurasi. Periksa APPS_SCRIPT_URL di config.js.");
     sessionToken=sessionStorage.getItem("salesapp_session")||"";
-    const response=await fetch(API,{method:"POST",mode:"cors",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,sessionToken,...payload})});
-    const result=await response.json();if(!result.ok)throw new Error(result.error||"Permintaan gagal.");return result.data;
+    let response;
+    try {
+      response=await fetch(API,{method:"POST",mode:"cors",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,sessionToken,...payload})});
+    } catch (_) {
+      throw new Error("Tidak dapat terhubung ke server. Periksa koneksi internet dan deployment Apps Script.");
+    }
+    if(!response.ok)throw new Error("Server merespons HTTP "+response.status+".");
+    let result;
+    try { result=await response.json(); }
+    catch (_) { throw new Error("Respons server tidak valid. Periksa deployment Apps Script dan format JSON."); }
+    if(!result.ok)throw new Error(result.error||"Permintaan gagal.");
+    return result.data;
   };
   const formData=form=>Object.fromEntries(new FormData(form).entries());
-  const today=()=>new Date().toISOString().slice(0,10);
+  const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
   async function derive(password,salt,iterations){
     const enc=new TextEncoder(),key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
     const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:Number(iterations||120000),hash:"SHA-256"},key,256);
