@@ -1085,27 +1085,32 @@ function employeeRowObject_(r,m) {
   const o={};Object.keys(m).forEach(k=>{const v=r[m[k]];o[k]=v instanceof Date?Utilities.formatDate(v,Session.getScriptTimeZone(),"yyyy-MM-dd"):v;});return o;
 }
 function employeeSaveActivity_(payload) {
-  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user); const t=employeeTable_("activity"), data=payload.data||{}, id=String(data.ACTIVITY_ID||"");
+  const user=requireSession_(payload.sessionToken); assertEmployeeAccess_(user);
+  const id=String((payload.data||{}).ACTIVITY_ID||"");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
+  let t,rowNo=-1,old=null,values;
   try {
-    let rowNo=-1,old=null;
+    t=employeeTable_("activity");
+    const data=payload.data||{};
     if(id){const i=t.rows.findIndex(r=>String(r[t.map.ACTIVITY_ID])===id);if(i<0)throw new Error("Aktivitas tidak ditemukan.");old=t.rows[i];if(String(old[t.map.USER_ID])!==user.userId)throw new Error("Anda hanya dapat mengubah aktivitas milik sendiri.");rowNo=i+2;}
-    const now=new Date(), activityDate=String(data.ACTIVITY_DATE||"").trim(), type=String(data.ACTIVITY_TYPE||"").trim();
+    const now=new Date(),activityDate=String(data.ACTIVITY_DATE||"").trim(),type=String(data.ACTIVITY_TYPE||"").trim();
     if(!activityDate||!type)throw new Error("Tanggal dan jenis aktivitas wajib diisi.");
     const allowed=["WORK","MEETING","FIELD_WORK","FOLLOW_UP","OTHER"];
     if(!allowed.includes(type.toUpperCase()))throw new Error("Jenis aktivitas tidak valid.");
-    const values=old?old.slice():new Array(t.sheet.getLastColumn()).fill("");
+    values=old?old.slice():new Array(t.sheet.getLastColumn()).fill("");
     const set=(k,v)=>{values[t.map[k]]=v;};
     set("ACTIVITY_ID",id||Utilities.getUuid());set("ACTIVITY_DATE",new Date(activityDate+"T12:00:00"));
     set("USER_ID",user.userId);set("EMPLOYEE_NAME",user.fullName);set("DIVISION",user.division);
     ["ACTIVITY_TYPE","INQUIRY_PROJECT_NO","PROJECT_NAME","ACTIVITY_DESCRIPTION","START_TIME","END_TIME","ACTIVITY_STATUS","COMPLETION_NOTE"].forEach(k=>{if(t.map[k]!==undefined)set(k,String(data[k]||""));});
     if(!old)set("CREATED_AT",now);set("UPDATED_AT",now);
-    if(old) employeeAuditChanges_(user,t.name,rowNo,old,values,t.map);
     if(old)t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);
-    else {rowNo=t.sheet.getLastRow()+1;t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);audit_("EMPLOYEE_ACTIVITY_CREATE",user,"RECORD",id,"","Created",{sheetName:t.name,rowNumber:rowNo,fieldKey:"RECORD"});}
-    return {saved:true,id:id||values[t.map.ACTIVITY_ID]};
+    else {rowNo=t.sheet.getLastRow()+1;t.sheet.getRange(rowNo,1,1,values.length).setValues([values]);}
   } finally {lock.releaseLock();}
+  if(old)employeeAuditChanges_(user,t.name,rowNo,old,values,t.map);
+  else audit_("EMPLOYEE_ACTIVITY_CREATE",user,"RECORD",values[t.map.ACTIVITY_ID],"","Created",{sheetName:t.name,rowNumber:rowNo,fieldKey:"RECORD"});
+  return {saved:true,id:values[t.map.ACTIVITY_ID]};
 }
+
 function employeeAuditChanges_(user,sheetName,rowNo,oldRow,newRow,map) {
   Object.keys(map).forEach(k=>{const a=oldRow[map[k]],b=newRow[map[k]];const av=a instanceof Date?a.toISOString():String(a==null?"":a),bv=b instanceof Date?b.toISOString():String(b==null?"":b);if(av!==bv)audit_("EMPLOYEE_RECORD_UPDATE",user,k,String(newRow[map.ACTIVITY_ID]||newRow[map.VISIT_ID]||""),av,bv,{sheetName:sheetName,rowNumber:rowNo,fieldKey:k});});
 }
