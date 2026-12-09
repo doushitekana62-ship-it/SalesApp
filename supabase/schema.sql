@@ -114,13 +114,25 @@ begin
     new.id, auth.uid(), case when tg_op='INSERT' then 'CREATED' else 'UPDATED' end,
     coalesce(v_reason, 'Inquiry dibuat'), case when tg_op='UPDATE' then to_jsonb(old) else null end, to_jsonb(new)
   );
-  new.updated_at := now();
   return new;
 end;
 $$;
 
+create or replace function public.touch_inquiry_updated_at()
+returns trigger language plpgsql set search_path = ''
+as $
+begin
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists inquiry_touch_updated_at on public.inquiries;
+create trigger inquiry_touch_updated_at before update on public.inquiries
+for each row execute function public.touch_inquiry_updated_at();
+
 drop trigger if exists inquiry_audit_trigger on public.inquiries;
-create trigger inquiry_audit_trigger before insert or update on public.inquiries
+create trigger inquiry_audit_trigger after insert or update on public.inquiries
 for each row execute function public.audit_inquiry_change();
 
 create or replace function public.create_inquiry(p_data jsonb)
@@ -442,6 +454,7 @@ grant execute on function public.set_inquiry_status(uuid,text,text) to authentic
 grant execute on function public.can_access_inquiry(uuid) to authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
+revoke all on function public.touch_inquiry_updated_at() from public, anon, authenticated;
 revoke all on function public.next_salesapp_number(text) from public, anon;
 revoke all on function public.can_access_inquiry(uuid) from public, anon;
 revoke all on function public.create_inquiry(jsonb) from public, anon;
