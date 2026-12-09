@@ -94,3 +94,8 @@ Engineering Cost Estimate, Quotation Release Value, and PO Value are stored sepa
 Customer Visit and Vehicle Booking are presented as one **Schedule & Vehicle** page. The underlying customer_visits record stores the activity schedule. Choosing a company vehicle creates a linked vehicle_bookings record for that calendar day; the database rejects overlapping bookings. Choosing a private vehicle does not create a vehicle booking and does not expose odometer photo controls.
 
 Company vehicle users upload the start odometer photo first and the end odometer photo after use. Photos are stored privately in `salesapp-vehicle-files` (JPG/PNG/WebP, maximum 10 MB). The booking status moves to DIPAKAI after the start photo and SELESAI after the end photo. Active employees can see the shared schedule and vehicle booking status.
+
+
+## 10. Staged rollout compatibility
+
+The database RPCs accept both the new Inquiry Register payload and the previously deployed client payload while the feature branch is under review. Legacy visit rows may omit a vehicle master ID; the new Schedule & Vehicle RPC still requires a valid active company vehicle when the company-vehicle option is selected.
