@@ -18,6 +18,9 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists employee_code text;
+alter table public.profiles add column if not exists assigned_pic_name text;
+
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
