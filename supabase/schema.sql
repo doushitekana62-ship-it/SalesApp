@@ -35,9 +35,10 @@ create table if not exists public.number_counters (
 
 create or replace function public.next_salesapp_number(p_code text)
 returns text language plpgsql security definer set search_path = ''
-as $$
+as $
 declare v_year text := to_char(now() at time zone 'Asia/Jakarta','YY'); v_next integer;
 begin
+  if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
   if p_code not in ('P','N','R','L') then raise exception 'Kode nomor tidak valid'; end if;
   insert into public.number_counters(year2,last_number) values(v_year,1)
   on conflict (year2) do update set last_number = public.number_counters.last_number + 1
@@ -53,6 +54,7 @@ create table if not exists public.inquiries (
   project_no text unique,
   order_type text check (order_type in ('N','R')),
   inquiry_type text not null check (inquiry_type in ('SALES','MAINTENANCE')),
+  received_date date not null default current_date,
   status text not null default 'PROSPECT' check (status in ('PROSPECT','IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER','NEW_ORDER','REPEAT_ORDER','LOSS_ORDER')),
   customer text not null,
   project_name text not null,
@@ -131,10 +133,11 @@ begin
   if nullif(trim(p_data->>'customer'),'') is null or nullif(trim(p_data->>'project_name'),'') is null or nullif(trim(p_data->>'description'),'') is null then
     raise exception 'Customer, nama project, dan deskripsi wajib diisi.';
   end if;
-  insert into public.inquiries(prospect_no,inquiry_type,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,technical_info,commercial_info)
+  insert into public.inquiries(prospect_no,inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,technical_info,commercial_info)
   values (
     public.next_salesapp_number('P'),
     coalesce(nullif(p_data->>'inquiry_type',''),case when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end),
+    coalesce(nullif(p_data->>'received_date','')::date,current_date),
     trim(p_data->>'customer'),trim(p_data->>'project_name'),nullif(trim(p_data->>'contact_person'),''),nullif(trim(p_data->>'contact_email'),''),nullif(trim(p_data->>'contact_phone'),''),nullif(trim(p_data->>'inquiry_source'),''),trim(p_data->>'description'),nullif(trim(p_data->>'equipment'),''),auth.uid(),
     case when v_profile.role in ('SALES','ADMIN') then coalesce((p_data->>'sales_pic_id')::uuid,auth.uid()) end,
     case when v_profile.role='MAINTENANCE' then auth.uid() end,
@@ -239,6 +242,28 @@ begin
 end;
 $$;
 
+create or replace function public.set_inquiry_status(p_id uuid,p_status text,p_reason text)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $
+declare v_role text; v_row public.inquiries;
+begin
+  if p_status not in ('IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER') then raise exception 'Status tidak valid untuk perubahan manual.'; end if;
+  if nullif(trim(p_reason),'') is null then raise exception 'Alasan perubahan status wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role not in ('ADMIN','SALES','MAINTENANCE','MANAGEMENT','DIRECTOR') then raise exception 'Role tidak boleh mengubah status komersial.'; end if;
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries set status=p_status
+  where id=p_id and (
+    v_role in ('ADMIN','MANAGEMENT','DIRECTOR') or
+    (v_role='SALES' and (created_by=auth.uid() or sales_pic_id=auth.uid())) or
+    (v_role='MAINTENANCE' and (created_by=auth.uid() or maintenance_pic_id=auth.uid()))
+  ) and project_no is null
+  returning * into v_row;
+  if v_row.id is null then raise exception 'Inquiry tidak ditemukan atau akses ditolak.'; end if;
+  return v_row;
+end;
+$;
+
 create table if not exists public.inquiry_files (
   id uuid primary key default gen_random_uuid(),
   inquiry_id uuid not null references public.inquiries(id) on delete cascade,
@@ -313,7 +338,7 @@ create table if not exists public.vehicle_bookings (
 );
 
 create or replace function public.can_access_inquiry(p_inquiry_id uuid)
-returns boolean language sql stable security invoker set search_path = ''
+returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists(
     select 1 from public.inquiries i
@@ -365,6 +390,8 @@ drop policy if exists "notifications own read" on public.notifications;
 create policy "notifications own read" on public.notifications for select to authenticated using (recipient_id=auth.uid());
 drop policy if exists "notifications own update" on public.notifications;
 create policy "notifications own update" on public.notifications for update to authenticated using (recipient_id=auth.uid()) with check (recipient_id=auth.uid());
+drop policy if exists "management send notifications" on public.notifications;
+create policy "management send notifications" on public.notifications for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
 
 drop policy if exists "visits read scope" on public.customer_visits;
 create policy "visits read scope" on public.customer_visits for select to authenticated using (employee_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
@@ -405,7 +432,17 @@ grant execute on function public.create_inquiry(jsonb) to authenticated;
 grant execute on function public.update_inquiry(uuid,jsonb,text) to authenticated;
 grant execute on function public.convert_prospect(uuid,text,text,text) to authenticated;
 grant execute on function public.mark_loss_order(uuid,text,text) to authenticated;
+grant execute on function public.set_inquiry_status(uuid,text,text) to authenticated;
 grant execute on function public.can_access_inquiry(uuid) to authenticated;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
+revoke all on function public.next_salesapp_number(text) from public, anon;
+revoke all on function public.can_access_inquiry(uuid) from public, anon;
+revoke all on function public.create_inquiry(jsonb) from public, anon;
+revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
+revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
+revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
+revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
