@@ -35,6 +35,7 @@ create table if not exists private.number_counters (
   year2 char(2) primary key,
   last_number integer not null default 0 check (last_number between 0 and 999)
 );
+alter table private.number_counters disable row level security;
 
 create or replace function private.next_salesapp_number(p_code text)
 returns text language plpgsql security definer set search_path = ''
@@ -444,12 +445,19 @@ create policy "visits update own" on public.customer_visits for update to authen
 drop policy if exists "activities read scope" on public.employee_daily_activities;
 create policy "activities read scope" on public.employee_daily_activities for select to authenticated using (true);
 drop policy if exists "activities manage own" on public.employee_daily_activities;
-create policy "activities manage own" on public.employee_daily_activities for all to authenticated using (employee_id=auth.uid()) with check (employee_id=auth.uid());
+create policy "activities manage own" on public.employee_daily_activities for insert to authenticated with check (employee_id=(select auth.uid()));
+drop policy if exists "activities update own" on public.employee_daily_activities;
+create policy "activities update own" on public.employee_daily_activities for update to authenticated using (employee_id=(select auth.uid())) with check (employee_id=(select auth.uid()));
 
 drop policy if exists "vehicles read active" on public.vehicles;
 create policy "vehicles read active" on public.vehicles for select to authenticated using (is_active);
 drop policy if exists "vehicle admin manage" on public.vehicles;
-create policy "vehicle admin manage" on public.vehicles for all to authenticated using (exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN')) with check (exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN'));
+drop policy if exists "vehicle admin insert" on public.vehicles;
+create policy "vehicle admin insert" on public.vehicles for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
+drop policy if exists "vehicle admin update" on public.vehicles;
+create policy "vehicle admin update" on public.vehicles for update to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN')) with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
+drop policy if exists "vehicle admin delete" on public.vehicles;
+create policy "vehicle admin delete" on public.vehicles for delete to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
 
 drop policy if exists "bookings read all active users" on public.vehicle_bookings;
 create policy "bookings read all active users" on public.vehicle_bookings for select to authenticated using (true);
@@ -485,6 +493,24 @@ revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
 revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
+
+-- Supporting indexes for assignment lookups, histories, and activity screens.
+create index if not exists idx_inquiries_created_by on public.inquiries(created_by);
+create index if not exists idx_inquiries_sales_pic on public.inquiries(sales_pic_id);
+create index if not exists idx_inquiries_maintenance_pic on public.inquiries(maintenance_pic_id);
+create index if not exists idx_inquiries_engineering_pic on public.inquiries(engineering_pic_id);
+create index if not exists idx_inquiries_planner_pic on public.inquiries(planner_pic_id);
+create index if not exists idx_inquiries_management_pic on public.inquiries(management_pic_id);
+create index if not exists idx_inquiry_history_inquiry on public.inquiry_history(inquiry_id,created_at desc);
+create index if not exists idx_inquiry_history_actor on public.inquiry_history(actor_id);
+create index if not exists idx_inquiry_files_inquiry on public.inquiry_files(inquiry_id);
+create index if not exists idx_inquiry_files_uploaded_by on public.inquiry_files(uploaded_by);
+create index if not exists idx_notifications_recipient on public.notifications(recipient_id,created_at desc);
+create index if not exists idx_notifications_inquiry on public.notifications(inquiry_id);
+create index if not exists idx_customer_visits_employee on public.customer_visits(employee_id,visit_date desc);
+create index if not exists idx_customer_visits_inquiry on public.customer_visits(inquiry_id);
+create index if not exists idx_vehicle_bookings_borrower on public.vehicle_bookings(borrower_id);
+create index if not exists idx_vehicle_bookings_vehicle on public.vehicle_bookings(vehicle_id,start_at,end_at);
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
