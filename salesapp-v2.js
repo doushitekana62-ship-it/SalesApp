@@ -26,7 +26,7 @@ function renderAll(){
  $("topCustomerRows").innerHTML=Object.entries(customers).sort((a,b)=>b[1].value-a[1].value).slice(0,10).map(([n,v])=>'<tr><td>'+esc(n)+'</td><td>'+v.open+'</td><td>'+v.order+'</td><td>Rp '+v.value.toLocaleString("id-ID")+"</td></tr>").join("")||'<tr><td colspan=4 class=empty>Belum ada data.</td></tr>';
 }
 function renderInquiries(){let q=($("inquirySearch").value||"").toLowerCase(),s=$("statusFilter").value,t=$("typeFilter").value;let list=rows.filter(x=>(!s||x.status===s)&&(!t||x.inquiry_type===t)&&[x.prospect_no,x.project_no,x.customer,x.project_name].some(v=>String(v||"").toLowerCase().includes(q)));$("inquiryRows").innerHTML=list.map(tr).join("")||'<tr><td colspan=8 class=empty>Tidak ada data.</td></tr>';}
-function page(p){document.querySelectorAll(".page-view").forEach(x=>x.hidden=x.id!=="page-"+p);document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));const names={dashboard:"Sales Overview",inquiries:"Inquiry Register",input:"Input & Update",visits:"Customer Visit",vehicles:"Vehicle Booking",analytics:"Analytics & Reports",notifications:"Notifications"};$("pageTitle").textContent=names[p];$("breadcrumb").textContent="WORKSPACE / "+p.toUpperCase();if(p==="visits")loadVisits();if(p==="vehicles")loadVehicles();if(p==="notifications")loadNotifications();}
+function page(p){document.querySelectorAll(".page-view").forEach(x=>x.hidden=x.id!=="page-"+p);document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));const names={dashboard:"Sales Overview",inquiries:"Inquiry Register",input:"Input & Update",visits:"Customer Visit",vehicles:"Vehicle Booking",analytics:"Analytics & Reports",notifications:"Notifications",users:"User Management",account:"My Account"};$("pageTitle").textContent=names[p];$("breadcrumb").textContent="WORKSPACE / "+p.toUpperCase();if(p==="visits")loadVisits();if(p==="vehicles")loadVehicles();if(p==="notifications")loadNotifications();if(p==="users"&&roles()==="ADMIN")loadEmployees();if(p==="account")renderAccount();}
 function createForm(){const f=$("inquiryForm");f.reset();f.elements.po_number.required=false;f.elements.conversion_reason.required=false;f.elements.loss_reason.required=false;f.elements.loss_remarks.required=false;f.dataset.mode="create";f.elements.id.value="";$("createFields").hidden=false;$("editFields").hidden=true;$("conversionFields").hidden=true;$("lossFields").hidden=true;$("editReasonWrap").hidden=true;$("inquiryModalTitle").textContent="Create New Prospect";$("saveInquiryButton").textContent="Submit Prospect";f.elements.received_date.value=new Date().toISOString().slice(0,10);opt("salesPicSelect",staff,me.id);opt("maintenancePicSelect",staff);$("inquiryFormMessage").textContent="";$("inquiryDialog").showModal();}
 function editForm(){$("inquiryForm").elements.po_number.required=false;$("inquiryForm").elements.conversion_reason.required=false;$("inquiryForm").elements.loss_reason.required=false;$("inquiryForm").elements.loss_remarks.required=false;const allowed=roles()==="ADMIN"?["customer","project_name","contact_person","contact_email","contact_phone","inquiry_source","description","equipment","quotation_no","estimated_value"]:["SALES","MAINTENANCE"].includes(roles())?["customer","project_name","contact_person","contact_email","contact_phone","inquiry_source","description","equipment","quotation_no","estimated_value"]:roles()==="ENGINEERING"?["equipment"]:roles()==="PLANNER"?["progress","planning_status","estimated_delivery_date","actual_delivery_date"]:[];
  const defs={customer:["Customer","text"],project_name:["Nama project","text"],contact_person:["Contact Person","text"],contact_email:["Email","email"],contact_phone:["Phone","text"],inquiry_source:["Source","text"],description:["Description","textarea"],equipment:["Equipment","text"],technical_info:["Technical Information (JSON)","textarea"],commercial_info:["Commercial Information (JSON)","textarea"],quotation_no:["Quotation No.","text"],estimated_value:["Estimated Value","number"],progress:["Progress %","number"],planning_status:["Planning Status","text"],estimated_delivery_date:["Estimated Delivery","date"],actual_delivery_date:["Actual Delivery","date"]};
@@ -53,14 +53,79 @@ async function submitInquiry(e){e.preventDefault();let f=e.currentTarget,v=Objec
  }catch(x){$("inquiryFormMessage").textContent=x.message;}finally{$("saveInquiryButton").disabled=false;}}
 async function submitManagement(e){e.preventDefault();let v=Object.fromEntries(new FormData(e.currentTarget).entries()),reason=v.change_reason;delete v.change_reason;let {error}=await sb.rpc("update_inquiry",{p_id:current.id,p_changes:v,p_reason:reason});if(error){$("detailMessage").textContent=error.message;return;}await refresh();await detail(current.id);}
 async function upload(e){e.preventDefault();let f=$("inquiryFile").files[0];if(!f)return;if(f.size>10485760){$("detailMessage").textContent="Maksimal 10 MB.";return;}let allowed=["image/jpeg","image/png","image/webp","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];if(!allowed.includes(f.type)){ $("detailMessage").textContent="Format file tidak diizinkan.";return;}let path=current.id+"/"+Date.now()+"-"+f.name.replace(/[^a-zA-Z0-9._-]/g,"_");let up=await sb.storage.from("salesapp-inquiry-files").upload(path,f,{upsert:false});if(up.error){$("detailMessage").textContent=up.error.message;return;}let r=await sb.from("inquiry_files").insert({inquiry_id:current.id,storage_path:path,file_name:f.name,mime_type:f.type,file_size:f.size,uploaded_by:me.id});if(r.error){$("detailMessage").textContent=r.error.message;return;}await loadFiles();$("detailMessage").textContent="File berhasil diupload.";}
+async function loadEmployees(){
+ $("employeeMessage").textContent="Memuat data karyawan…";
+ let {data,error}=await sb.from("profiles").select("id,employee_code,full_name,email,role,division,assigned_pic_name,is_active,created_at").order("full_name");
+ if(error){$("employeeMessage").textContent=error.message;return;}
+ const list=data||[];
+ $("employeeTotal").textContent=list.length;
+ $("employeeActive").textContent=list.filter(x=>x.is_active).length;
+ $("employeePending").textContent=list.filter(x=>!x.is_active&&x.role==="PENDING").length;
+ $("employeeInactive").textContent=list.filter(x=>!x.is_active&&x.role!=="PENDING").length;
+ const q=($("employeeSearch").value||"").toLowerCase(),status=$("employeeStatusFilter").value,division=$("employeeDivisionFilter").value;
+ const filtered=list.filter(x=>(!status||(status==="pending"?!x.is_active&&x.role==="PENDING":status==="active"?x.is_active:!x.is_active&&x.role!=="PENDING"))&&(!division||x.division===division)&&[x.employee_code,x.full_name,x.email,x.assigned_pic_name].some(v=>String(v||"").toLowerCase().includes(q)));
+ const rolesList=["PENDING","ADMIN","SALES","MAINTENANCE","ENGINEERING","PLANNER","MANAGEMENT","DIRECTOR"],divisions=["UNASSIGNED","ADMIN","SALES","MAINTENANCE","ENGINEERING","PLANNER","MANAGEMENT"];
+ $("employeeRows").innerHTML=filtered.map(x=>'<tr><td><input class="inline-edit" data-emp-code="'+x.id+'" value="'+esc(x.employee_code||"")+'"></td><td><input class="inline-edit" data-emp-name="'+x.id+'" value="'+esc(x.full_name||"")+'"></td><td>'+esc(x.email||"—")+'</td><td><select data-emp-role="'+x.id+'">'+rolesList.map(v=>'<option '+(x.role===v?"selected":"")+'>'+v+'</option>').join("")+'</select></td><td><select data-emp-division="'+x.id+'">'+divisions.map(v=>'<option '+(x.division===v?"selected":"")+'>'+v+'</option>').join("")+'</select></td><td><input class="inline-edit" data-emp-pic="'+x.id+'" value="'+esc(x.assigned_pic_name||"")+'"></td><td>'+(x.is_active?'<span class="status-pill status-active">Active</span>':x.role==="PENDING"?'<span class="status-pill status-pending">Pending</span>':'<span class="status-pill status-inactive">Nonaktif</span>')+'</td><td><div class="employee-actions"><button class="btn secondary small" data-save-employee="'+x.id+'">Simpan</button><button class="btn '+(x.is_active?"secondary":"primary")+' small" data-toggle-employee="'+x.id+'" data-active="'+x.is_active+'">'+(x.is_active?"Nonaktifkan":x.role==="PENDING"?"Setujui":"Aktifkan")+'</button></div></td></tr>').join("")||'<tr><td colspan="8" class="empty">Tidak ada karyawan yang cocok.</td></tr>';
+ $("employeeMessage").textContent="";
+}
+async function saveEmployee(id){
+ const get=(sel)=>document.querySelector(sel)?.value?.trim()||null;
+ const changes={employee_code:get('[data-emp-code="'+id+'"]'),full_name:get('[data-emp-name="'+id+'"]'),role:get('[data-emp-role="'+id+'"]'),division:get('[data-emp-division="'+id+'"]'),assigned_pic_name:get('[data-emp-pic="'+id+'"]')};
+ if(!changes.employee_code||!changes.full_name){$("employeeMessage").textContent="Employee ID dan nama wajib diisi.";return;}
+ const {error}=await sb.from("profiles").update(changes).eq("id",id);
+ $("employeeMessage").textContent=error?.message||"Data karyawan diperbarui.";
+ if(!error){await loadEmployees();await loadStaff();}
+}
+async function toggleEmployee(id,active){
+ if(id===me.id&&!active){$("employeeMessage").textContent="Akun Admin yang sedang digunakan tidak dapat dinonaktifkan.";return;}
+ const {error}=await sb.from("profiles").update({is_active:!active}).eq("id",id);
+ $("employeeMessage").textContent=error?.message||(!active?"Akun disetujui/diaktifkan.":"Akun dinonaktifkan.");
+ if(!error)await loadEmployees();
+}
+function renderAccount(){
+ $("accountSummary").innerHTML=Object.entries({"Employee ID":me.employee_code,"Nama":me.full_name,"Email":me.email,"Role":me.role,"Division":me.division,"Assigned PIC":me.assigned_pic_name,"Status":me.is_active?"Active":"Inactive"}).map(([k,v])=>'<div class="detail-field"><small>'+esc(k)+'</small><strong>'+esc(v||"—")+'</strong></div>').join("");
+}
+async function createEmployee(e){
+ e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries());
+ $("employeeFormMessage").textContent="Membuat akun…";f.querySelector("button[type=submit],button:not([type])").disabled=true;
+ const {data,error}=await sb.functions.invoke("admin-create-employee",{body:v});
+ f.querySelector("button[type=submit],button:not([type])").disabled=false;
+ if(error||data?.error){$("employeeFormMessage").textContent=data?.error||error.message;return;}
+ f.reset();$("employeeDialog").close();$("employeeMessage").textContent="Akun berhasil dibuat dan langsung aktif. Berikan password awal kepada karyawan melalui jalur aman.";await loadEmployees();await loadStaff();
+}
+async function registerEmployee(e){
+ e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries());
+ if(v.password!==v.confirm_password){$("registerMessage").textContent="Konfirmasi password tidak sama.";return;}
+ if(v.password.length<10){$("registerMessage").textContent="Password minimal 10 karakter.";return;}
+ $("registerMessage").textContent="Mengirim pendaftaran…";
+ const {data,error}=await sb.auth.signUp({email:v.email.trim().toLowerCase(),password:v.password,options:{data:{full_name:v.full_name.trim(),employee_code:v.employee_code.trim()}}});
+ if(error){$("registerMessage").textContent=error.message;return;}
+ $("registerMessage").textContent=data.session?"Pendaftaran berhasil. Akun menunggu persetujuan Admin.":"Pendaftaran diterima. Jika verifikasi email aktif, periksa email terlebih dahulu. Setelah itu akun menunggu persetujuan Admin.";
+ f.reset();
+}
+async function changePassword(e){
+ e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());
+ if(v.password!==v.confirm_password){$("passwordMessage").textContent="Konfirmasi password tidak sama.";return;}
+ if(v.password.length<10){$("passwordMessage").textContent="Password minimal 10 karakter.";return;}
+ const {error}=await sb.auth.updateUser({password:v.password});
+ $("passwordMessage").textContent=error?.message||"Password berhasil diganti.";
+ if(!error)e.currentTarget.reset();
+}
 async function loadVisits(){let {data,error}=await sb.from("customer_visits").select("*,employee:profiles!customer_visits_employee_id_fkey(full_name)").order("visit_date",{ascending:false}).limit(100);$("visitRows").innerHTML=error?'<tr><td colspan=5>'+esc(error.message)+'</td></tr>':(data||[]).map(x=>'<tr><td>'+date(x.visit_date)+'</td><td>'+esc(x.customer)+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(x.employee?.full_name)+'</td><td>'+esc(x.result)+'</td></tr>').join("")||'<tr><td colspan=5 class=empty>Belum ada kunjungan.</td></tr>';$("visitInquiry").innerHTML='<option value="">Tidak terkait</option>'+rows.map(x=>'<option value="'+x.id+'">'+esc(x.prospect_no+" · "+x.customer)+'</option>').join("");}
 async function loadVehicles(){let [v,b]=await Promise.all([sb.from("vehicles").select("*").eq("is_active",true),sb.from("vehicle_bookings").select("*,vehicle:vehicles(plate_number,vehicle_name),borrower:profiles!vehicle_bookings_borrower_id_fkey(full_name)").order("start_at",{ascending:false})]);if(v.error||b.error){$("vehicleStatusList").textContent=v.error?.message||b.error?.message;return;}$("vehicleSelect").innerHTML=(v.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.plate_number+" · "+x.vehicle_name)+'</option>').join("");$("vehicleStatusList").innerHTML=(v.data||[]).map(x=>{let active=(b.data||[]).find(y=>y.vehicle_id===x.id&&y.status!=="SELESAI");return '<div class=vehicle-item><div><strong>'+esc(x.plate_number+" · "+x.vehicle_name)+'</strong><small>'+(active?esc(active.borrower?.full_name):"Available")+'</small></div><span class=status-pill>'+(active?esc(active.status):"AVAILABLE")+"</span></div>"}).join("")||'<div class=empty>Belum ada kendaraan master.</div>';$("vehicleBookingRows").innerHTML=(b.data||[]).map(x=>'<tr><td>'+esc(x.vehicle?.plate_number)+'</td><td>'+esc(x.borrower?.full_name)+'</td><td>'+new Date(x.start_at).toLocaleString("id-ID")+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.start_odometer||"—")+" / "+esc(x.end_odometer||"—")+"</td></tr>").join("")||'<tr><td colspan=6 class=empty>Belum ada booking.</td></tr>';}
 async function loadNotifications(){let {data,error}=await sb.from("notifications").select("*").eq("recipient_id",me.id).order("created_at",{ascending:false});$("notificationList").innerHTML=error?esc(error.message):(data||[]).map(n=>'<article class=notification-item><strong>'+esc(n.title)+'</strong><p>'+esc(n.message)+'</p><small>'+new Date(n.created_at).toLocaleString("id-ID")+"</small></article>").join("")||'<div class=empty>Tidak ada notifikasi.</div>';$("notificationBadge").textContent=(data||[]).filter(x=>!x.read_at).length||"";}
 async function refresh(){msg("Memuat data…");try{await loadStaff();await loadRows();msg("Data berhasil diperbarui.");}catch(e){msg(e.message,true);}}
-async function start(){let {data:{session}}=await sb.auth.getSession();if(!session)return;let {data,error}=await sb.from("profiles").select("id,full_name,role,division,is_active").eq("id",session.user.id).single();if(error||!data?.is_active){await sb.auth.signOut();$("loginMessage").textContent="Profil belum aktif. Hubungi Admin.";return;}me=data;$("loginView").hidden=true;$("appView").hidden=false;$("userName").textContent=me.full_name;$("userRole").textContent=me.role+" · "+me.division;$("userAvatar").textContent=me.full_name.slice(0,1).toUpperCase();await refresh();page("dashboard");}
+async function start(){let {data:{session}}=await sb.auth.getSession();if(!session)return;let {data,error}=await sb.from("profiles").select("id,full_name,role,division,is_active").eq("id",session.user.id).single();if(error||!data?.is_active){await sb.auth.signOut();$("loginMessage").textContent="Profil belum aktif. Hubungi Admin.";return;}me=data;$("adminUsersNav").hidden=me.role!=="ADMIN";$("loginView").hidden=true;$("appView").hidden=false;$("userName").textContent=me.full_name;$("userRole").textContent=me.role+" · "+me.division;$("userAvatar").textContent=me.full_name.slice(0,1).toUpperCase();await refresh();page("dashboard");}
 function bind(){
  $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").textContent="Memeriksa akun…";let r=await sb.auth.signInWithPassword({email:$("loginEmail").value,password:$("loginPassword").value});if(r.error){$("loginMessage").textContent=r.error.message;return;}await start();};
  $("logoutButton").onclick=async()=>{await sb.auth.signOut();location.reload();};
+ $("openRegister").onclick=()=>{$("registerMessage").textContent="";$("registerDialog").showModal();};
+ $("registerForm").onsubmit=registerEmployee;
+ $("openCreateEmployee").onclick=()=>{$("employeeForm").reset();$("employeeFormMessage").textContent="";$("employeeDialog").showModal();};
+ $("employeeForm").onsubmit=createEmployee;
+ $("employeeSearch").oninput=loadEmployees;$("employeeStatusFilter").onchange=loadEmployees;$("employeeDivisionFilter").onchange=loadEmployees;
+ $("employeeRows").onclick=e=>{const save=e.target.closest("[data-save-employee]");const toggle=e.target.closest("[data-toggle-employee]");if(save)saveEmployee(save.dataset.saveEmployee);if(toggle)toggleEmployee(toggle.dataset.toggleEmployee,toggle.dataset.active==="true");};
+ $("changePasswordForm").onsubmit=changePassword;
  $("mainNav").onclick=e=>{let b=e.target.closest("[data-page]");if(b)page(b.dataset.page);};
  document.addEventListener("click",e=>{let b=e.target.closest("[data-action=new-inquiry]");if(b)createForm();let d=e.target.closest("[data-open]");if(d)detail(d.dataset.open);let c=e.target.closest("[data-close]");if(c)$(c.dataset.close).close();});
  $("inquiryForm").onsubmit=submitInquiry;$("inquirySearch").oninput=renderInquiries;$("statusFilter").onchange=renderInquiries;$("typeFilter").onchange=renderInquiries;$("managementForm").onsubmit=submitManagement;$("fileUploadForm").onsubmit=upload;
