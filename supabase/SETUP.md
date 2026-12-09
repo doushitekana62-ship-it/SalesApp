@@ -33,8 +33,10 @@ The `profiles` table is the employee directory. It includes `employee_code`, `fu
 ```sql
 update public.profiles
 set full_name = 'SalesApp Administrator',
+    employee_code = '25022',
+    assigned_pic_name = 'Admin Website',
     role = 'ADMIN',
-    division = 'MANAGEMENT',
+    division = 'ADMIN',
     is_active = true
 where email = 'admin@your-company.example';
 ```
