@@ -35,7 +35,7 @@ create table if not exists public.number_counters (
 
 create or replace function public.next_salesapp_number(p_code text)
 returns text language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_year text := to_char(now() at time zone 'Asia/Jakarta','YY'); v_next integer;
 begin
   if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
@@ -120,7 +120,7 @@ $$;
 
 create or replace function public.touch_inquiry_updated_at()
 returns trigger language plpgsql set search_path = ''
-as $
+as $$
 begin
   new.updated_at := now();
   return new;
@@ -137,7 +137,7 @@ for each row execute function public.audit_inquiry_change();
 
 create or replace function public.create_inquiry(p_data jsonb)
 returns public.inquiries language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_profile public.profiles; v_row public.inquiries;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active;
@@ -259,7 +259,7 @@ $$;
 
 create or replace function public.set_inquiry_status(p_id uuid,p_status text,p_reason text)
 returns public.inquiries language plpgsql security invoker set search_path = ''
-as $
+as $$
 declare v_role text; v_row public.inquiries;
 begin
   if p_status not in ('IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER') then raise exception 'Status tidak valid untuk perubahan manual.'; end if;
