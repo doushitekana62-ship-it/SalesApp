@@ -1,0 +1,423 @@
+-- KAIZEN SalesApp core schema
+-- Apply this file once in Supabase SQL Editor after reviewing it.
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null,
+  email text,
+  role text not null default 'PENDING' check (role in ('PENDING','ADMIN','SALES','MAINTENANCE','ENGINEERING','PLANNER','MANAGEMENT','DIRECTOR')),
+  division text not null default 'UNASSIGNED',
+  is_active boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into public.profiles(id, full_name, email)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)), new.email)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_salesapp on auth.users;
+create trigger on_auth_user_created_salesapp after insert on auth.users
+for each row execute function public.handle_new_user();
+
+create table if not exists public.number_counters (
+  year2 char(2) primary key,
+  last_number integer not null default 0 check (last_number between 0 and 999)
+);
+
+create or replace function public.next_salesapp_number(p_code text)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare v_year text := to_char(now() at time zone 'Asia/Jakarta','YY'); v_next integer;
+begin
+  if p_code not in ('P','N','R','L') then raise exception 'Kode nomor tidak valid'; end if;
+  insert into public.number_counters(year2,last_number) values(v_year,1)
+  on conflict (year2) do update set last_number = public.number_counters.last_number + 1
+  returning last_number into v_next;
+  if v_next > 999 then raise exception 'Nomor tahun ini sudah mencapai batas 999'; end if;
+  return p_code || v_year || lpad(v_next::text,3,'0');
+end;
+$$;
+
+create table if not exists public.inquiries (
+  id uuid primary key default gen_random_uuid(),
+  prospect_no text not null unique,
+  project_no text unique,
+  order_type text check (order_type in ('N','R')),
+  inquiry_type text not null check (inquiry_type in ('SALES','MAINTENANCE')),
+  status text not null default 'PROSPECT' check (status in ('PROSPECT','IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER','NEW_ORDER','REPEAT_ORDER','LOSS_ORDER')),
+  customer text not null,
+  project_name text not null,
+  contact_person text,
+  contact_email text,
+  contact_phone text,
+  inquiry_source text,
+  description text not null,
+  equipment text,
+  technical_info jsonb not null default '{}'::jsonb,
+  commercial_info jsonb not null default '{}'::jsonb,
+  quotation_no text,
+  po_number text,
+  estimated_value numeric(18,2),
+  sales_pic_id uuid references public.profiles(id),
+  maintenance_pic_id uuid references public.profiles(id),
+  engineering_pic_id uuid references public.profiles(id),
+  planner_pic_id uuid references public.profiles(id),
+  management_pic_id uuid references public.profiles(id),
+  deadline date,
+  progress integer not null default 0 check (progress between 0 and 100),
+  planning_status text,
+  estimated_delivery_date date,
+  actual_delivery_date date,
+  loss_reason text,
+  loss_remarks text,
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  converted_at timestamptz,
+  constraint loss_reason_required check (status <> 'LOSS_ORDER' or nullif(trim(loss_reason),'') is not null),
+  constraint order_number_required check (status not in ('NEW_ORDER','REPEAT_ORDER') or (project_no is not null and po_number is not null))
+);
+
+create table if not exists public.inquiry_history (
+  id uuid primary key default gen_random_uuid(),
+  inquiry_id uuid not null references public.inquiries(id) on delete cascade,
+  actor_id uuid references public.profiles(id),
+  event_type text not null,
+  change_reason text,
+  old_values jsonb,
+  new_values jsonb,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.audit_inquiry_change()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_reason text;
+begin
+  v_reason := nullif(current_setting('app.change_reason', true),'');
+  if tg_op = 'UPDATE' and v_reason is null then
+    raise exception 'Alasan perubahan wajib diisi.';
+  end if;
+  insert into public.inquiry_history(inquiry_id,actor_id,event_type,change_reason,old_values,new_values)
+  values (
+    new.id, auth.uid(), case when tg_op='INSERT' then 'CREATED' else 'UPDATED' end,
+    coalesce(v_reason, 'Inquiry dibuat'), case when tg_op='UPDATE' then to_jsonb(old) else null end, to_jsonb(new)
+  );
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists inquiry_audit_trigger on public.inquiries;
+create trigger inquiry_audit_trigger before insert or update on public.inquiries
+for each row execute function public.audit_inquiry_change();
+
+create or replace function public.create_inquiry(p_data jsonb)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_profile public.profiles; v_row public.inquiries;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active;
+  if v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
+  if nullif(trim(p_data->>'customer'),'') is null or nullif(trim(p_data->>'project_name'),'') is null or nullif(trim(p_data->>'description'),'') is null then
+    raise exception 'Customer, nama project, dan deskripsi wajib diisi.';
+  end if;
+  insert into public.inquiries(prospect_no,inquiry_type,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,technical_info,commercial_info)
+  values (
+    public.next_salesapp_number('P'),
+    coalesce(nullif(p_data->>'inquiry_type',''),case when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end),
+    trim(p_data->>'customer'),trim(p_data->>'project_name'),nullif(trim(p_data->>'contact_person'),''),nullif(trim(p_data->>'contact_email'),''),nullif(trim(p_data->>'contact_phone'),''),nullif(trim(p_data->>'inquiry_source'),''),trim(p_data->>'description'),nullif(trim(p_data->>'equipment'),''),auth.uid(),
+    case when v_profile.role in ('SALES','ADMIN') then coalesce((p_data->>'sales_pic_id')::uuid,auth.uid()) end,
+    case when v_profile.role='MAINTENANCE' then auth.uid() end,
+    coalesce(p_data->'technical_info','{}'::jsonb),coalesce(p_data->'commercial_info','{}'::jsonb)
+  ) returning * into v_row;
+  return v_row;
+end;
+$$;
+
+create or replace function public.update_inquiry(p_id uuid,p_changes jsonb,p_reason text)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_role text; v_row public.inquiries; v_key text; v_allowed text[];
+begin
+  if nullif(trim(p_reason),'') is null then raise exception 'Alasan perubahan wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role is null then raise exception 'Akun tidak aktif.'; end if;
+  if v_role in ('ADMIN') then
+    v_allowed := array['customer','project_name','contact_person','contact_email','contact_phone','inquiry_source','description','equipment','technical_info','commercial_info','quotation_no','estimated_value','sales_pic_id','maintenance_pic_id','engineering_pic_id','planner_pic_id','management_pic_id','deadline','progress','planning_status','estimated_delivery_date','actual_delivery_date'];
+  elsif v_role in ('SALES','MAINTENANCE') then
+    v_allowed := array['customer','project_name','contact_person','contact_email','contact_phone','inquiry_source','description','equipment','technical_info','commercial_info','quotation_no','estimated_value'];
+  elsif v_role='ENGINEERING' then
+    v_allowed := array['equipment','technical_info'];
+  elsif v_role='PLANNER' then
+    v_allowed := array['deadline','progress','planning_status','estimated_delivery_date','actual_delivery_date'];
+  elsif v_role in ('MANAGEMENT','DIRECTOR') then
+    v_allowed := array['sales_pic_id','maintenance_pic_id','engineering_pic_id','planner_pic_id','management_pic_id','deadline'];
+  else raise exception 'Role tidak memiliki izin update.';
+  end if;
+  for v_key in select jsonb_object_keys(p_changes) loop
+    if not (v_key = any(v_allowed)) then raise exception 'Field % tidak boleh diubah oleh role %.',v_key,v_role; end if;
+  end loop;
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries i set
+    customer=coalesce(p_changes->>'customer',i.customer),
+    project_name=coalesce(p_changes->>'project_name',i.project_name),
+    contact_person=case when p_changes ? 'contact_person' then nullif(p_changes->>'contact_person','') else i.contact_person end,
+    contact_email=case when p_changes ? 'contact_email' then nullif(p_changes->>'contact_email','') else i.contact_email end,
+    contact_phone=case when p_changes ? 'contact_phone' then nullif(p_changes->>'contact_phone','') else i.contact_phone end,
+    inquiry_source=case when p_changes ? 'inquiry_source' then nullif(p_changes->>'inquiry_source','') else i.inquiry_source end,
+    description=coalesce(p_changes->>'description',i.description),
+    equipment=case when p_changes ? 'equipment' then nullif(p_changes->>'equipment','') else i.equipment end,
+    technical_info=coalesce(p_changes->'technical_info',i.technical_info),
+    commercial_info=coalesce(p_changes->'commercial_info',i.commercial_info),
+    quotation_no=case when p_changes ? 'quotation_no' then nullif(p_changes->>'quotation_no','') else i.quotation_no end,
+    estimated_value=case when p_changes ? 'estimated_value' then nullif(p_changes->>'estimated_value','')::numeric else i.estimated_value end,
+    sales_pic_id=case when p_changes ? 'sales_pic_id' then nullif(p_changes->>'sales_pic_id','')::uuid else i.sales_pic_id end,
+    maintenance_pic_id=case when p_changes ? 'maintenance_pic_id' then nullif(p_changes->>'maintenance_pic_id','')::uuid else i.maintenance_pic_id end,
+    engineering_pic_id=case when p_changes ? 'engineering_pic_id' then nullif(p_changes->>'engineering_pic_id','')::uuid else i.engineering_pic_id end,
+    planner_pic_id=case when p_changes ? 'planner_pic_id' then nullif(p_changes->>'planner_pic_id','')::uuid else i.planner_pic_id end,
+    management_pic_id=case when p_changes ? 'management_pic_id' then nullif(p_changes->>'management_pic_id','')::uuid else i.management_pic_id end,
+    deadline=case when p_changes ? 'deadline' then nullif(p_changes->>'deadline','')::date else i.deadline end,
+    progress=case when p_changes ? 'progress' then (p_changes->>'progress')::integer else i.progress end,
+    planning_status=case when p_changes ? 'planning_status' then nullif(p_changes->>'planning_status','') else i.planning_status end,
+    estimated_delivery_date=case when p_changes ? 'estimated_delivery_date' then nullif(p_changes->>'estimated_delivery_date','')::date else i.estimated_delivery_date end,
+    actual_delivery_date=case when p_changes ? 'actual_delivery_date' then nullif(p_changes->>'actual_delivery_date','')::date else i.actual_delivery_date end
+  where i.id=p_id and (
+    v_role in ('ADMIN','MANAGEMENT','DIRECTOR') or
+    (v_role in ('SALES','MAINTENANCE') and (i.created_by=auth.uid() or i.sales_pic_id=auth.uid() or i.maintenance_pic_id=auth.uid())) or
+    (v_role='ENGINEERING' and i.engineering_pic_id=auth.uid()) or
+    (v_role='PLANNER' and i.planner_pic_id=auth.uid())
+  ) returning * into v_row;
+  if v_row.id is null then raise exception 'Inquiry tidak ditemukan atau akses ditolak.'; end if;
+  return v_row;
+end;
+$$;
+
+create or replace function public.convert_prospect(p_id uuid,p_order_type text,p_po_number text,p_reason text)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_row public.inquiries; v_role text; v_code text;
+begin
+  if p_order_type not in ('N','R') then raise exception 'Tipe order harus N atau R.'; end if;
+  if nullif(trim(p_po_number),'') is null or nullif(trim(p_reason),'') is null then raise exception 'Nomor PO dan alasan konversi wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES') then raise exception 'Tidak memiliki izin konversi order.'; end if;
+  v_code := public.next_salesapp_number(p_order_type);
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries set project_no=v_code,order_type=p_order_type,po_number=trim(p_po_number),
+    status=case when p_order_type='N' then 'NEW_ORDER' else 'REPEAT_ORDER' end,converted_at=now()
+  where id=p_id and status in ('PROSPECT','IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER')
+  returning * into v_row;
+  if v_row.id is null then raise exception 'Prospect tidak ditemukan atau sudah dikonversi.'; end if;
+  return v_row;
+end;
+$$;
+
+create or replace function public.mark_loss_order(p_id uuid,p_reason text,p_remarks text default null)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_row public.inquiries; v_role text;
+begin
+  if nullif(trim(p_reason),'') is null then raise exception 'Alasan Loss Order wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES','MAINTENANCE') then raise exception 'Tidak memiliki izin menutup prospect.'; end if;
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries set status='LOSS_ORDER',loss_reason=trim(p_reason),loss_remarks=nullif(trim(p_remarks),'')
+  where id=p_id and project_no is null and status not in ('LOSS_ORDER')
+  returning * into v_row;
+  if v_row.id is null then raise exception 'Prospect tidak ditemukan atau sudah ditutup.'; end if;
+  return v_row;
+end;
+$$;
+
+create table if not exists public.inquiry_files (
+  id uuid primary key default gen_random_uuid(),
+  inquiry_id uuid not null references public.inquiries(id) on delete cascade,
+  storage_path text not null unique,
+  file_name text not null,
+  mime_type text not null,
+  file_size bigint not null check (file_size <= 10485760),
+  uploaded_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  inquiry_id uuid references public.inquiries(id) on delete cascade,
+  title text not null,
+  message text not null,
+  notification_type text not null default 'INFO',
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.customer_visits (
+  id uuid primary key default gen_random_uuid(),
+  visit_date date not null default current_date,
+  customer text not null,
+  inquiry_id uuid references public.inquiries(id),
+  purpose text not null,
+  vehicle_plate text,
+  departure_time time,
+  return_time time,
+  result text,
+  notes text,
+  employee_id uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.employee_daily_activities (
+  id uuid primary key default gen_random_uuid(),
+  activity_date date not null default current_date,
+  presence_status text not null check (presence_status in ('OFFICE','EXTERNAL_VISIT','LEAVE','SICK','OFF')),
+  activity_description text,
+  employee_id uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  unique(employee_id,activity_date)
+);
+
+create table if not exists public.vehicles (
+  id uuid primary key default gen_random_uuid(),
+  plate_number text not null unique,
+  vehicle_name text not null,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.vehicle_bookings (
+  id uuid primary key default gen_random_uuid(),
+  vehicle_id uuid not null references public.vehicles(id),
+  borrower_id uuid not null references public.profiles(id),
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  purpose text not null,
+  status text not null default 'BOOKING' check (status in ('BOOKING','DIPAKAI','SELESAI')),
+  start_odometer integer,
+  end_odometer integer,
+  start_photo_path text,
+  end_photo_path text,
+  notes text,
+  created_at timestamptz not null default now(),
+  check (end_at > start_at),
+  check (end_odometer is null or start_odometer is null or end_odometer >= start_odometer)
+);
+
+create or replace function public.can_access_inquiry(p_inquiry_id uuid)
+returns boolean language sql stable security invoker set search_path = ''
+as $$
+  select exists(
+    select 1 from public.inquiries i
+    join public.profiles p on p.id=auth.uid() and p.is_active
+    where i.id=p_inquiry_id and (
+      p.role in ('ADMIN','MANAGEMENT','DIRECTOR') or
+      (p.role in ('SALES','MAINTENANCE') and (i.created_by=p.id or i.sales_pic_id=p.id or i.maintenance_pic_id=p.id)) or
+      (p.role='ENGINEERING' and i.engineering_pic_id=p.id) or
+      (p.role='PLANNER' and i.planner_pic_id=p.id)
+    )
+  );
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.inquiries enable row level security;
+alter table public.inquiry_history enable row level security;
+alter table public.inquiry_files enable row level security;
+alter table public.notifications enable row level security;
+alter table public.customer_visits enable row level security;
+alter table public.employee_daily_activities enable row level security;
+alter table public.vehicles enable row level security;
+alter table public.vehicle_bookings enable row level security;
+
+drop policy if exists "active employee directory" on public.profiles;
+create policy "active employee directory" on public.profiles for select to authenticated using (is_active or id=auth.uid());
+drop policy if exists "self profile update" on public.profiles;
+create policy "self profile update" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+
+drop policy if exists "inquiry read by assignment" on public.inquiries;
+create policy "inquiry read by assignment" on public.inquiries for select to authenticated using (public.can_access_inquiry(id));
+drop policy if exists "sales maintenance create" on public.inquiries;
+create policy "sales maintenance create" on public.inquiries for insert to authenticated with check (
+  created_by=auth.uid() and exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','SALES','MAINTENANCE'))
+);
+drop policy if exists "assigned inquiry update" on public.inquiries;
+create policy "assigned inquiry update" on public.inquiries for update to authenticated using (public.can_access_inquiry(id)) with check (public.can_access_inquiry(id));
+
+drop policy if exists "history read" on public.inquiry_history;
+create policy "history read" on public.inquiry_history for select to authenticated using (public.can_access_inquiry(inquiry_id));
+drop policy if exists "history insert via audit" on public.inquiry_history;
+create policy "history insert via audit" on public.inquiry_history for insert to authenticated with check (false);
+
+drop policy if exists "file metadata read" on public.inquiry_files;
+create policy "file metadata read" on public.inquiry_files for select to authenticated using (public.can_access_inquiry(inquiry_id));
+drop policy if exists "file metadata create" on public.inquiry_files;
+create policy "file metadata create" on public.inquiry_files for insert to authenticated with check (uploaded_by=auth.uid() and public.can_access_inquiry(inquiry_id));
+
+drop policy if exists "notifications own read" on public.notifications;
+create policy "notifications own read" on public.notifications for select to authenticated using (recipient_id=auth.uid());
+drop policy if exists "notifications own update" on public.notifications;
+create policy "notifications own update" on public.notifications for update to authenticated using (recipient_id=auth.uid()) with check (recipient_id=auth.uid());
+
+drop policy if exists "visits read scope" on public.customer_visits;
+create policy "visits read scope" on public.customer_visits for select to authenticated using (employee_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
+drop policy if exists "visits create own" on public.customer_visits;
+create policy "visits create own" on public.customer_visits for insert to authenticated with check (employee_id=auth.uid());
+drop policy if exists "visits update own" on public.customer_visits;
+create policy "visits update own" on public.customer_visits for update to authenticated using (employee_id=auth.uid()) with check (employee_id=auth.uid());
+
+drop policy if exists "activities read scope" on public.employee_daily_activities;
+create policy "activities read scope" on public.employee_daily_activities for select to authenticated using (true);
+drop policy if exists "activities manage own" on public.employee_daily_activities;
+create policy "activities manage own" on public.employee_daily_activities for all to authenticated using (employee_id=auth.uid()) with check (employee_id=auth.uid());
+
+drop policy if exists "vehicles read active" on public.vehicles;
+create policy "vehicles read active" on public.vehicles for select to authenticated using (is_active);
+drop policy if exists "vehicle admin manage" on public.vehicles;
+create policy "vehicle admin manage" on public.vehicles for all to authenticated using (exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN')) with check (exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN'));
+
+drop policy if exists "bookings read all active users" on public.vehicle_bookings;
+create policy "bookings read all active users" on public.vehicle_bookings for select to authenticated using (true);
+drop policy if exists "booking create own" on public.vehicle_bookings;
+create policy "booking create own" on public.vehicle_bookings for insert to authenticated with check (borrower_id=auth.uid());
+drop policy if exists "booking update own or admin" on public.vehicle_bookings;
+create policy "booking update own or admin" on public.vehicle_bookings for update to authenticated using (borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN')) with check (borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN'));
+
+grant select (id,full_name,role,division,is_active) on public.profiles to authenticated;
+grant update (full_name) on public.profiles to authenticated;
+grant select,insert,update on public.inquiries to authenticated;
+grant select on public.inquiry_history to authenticated;
+grant select,insert on public.inquiry_files to authenticated;
+grant select,update on public.notifications to authenticated;
+grant select,insert,update on public.customer_visits to authenticated;
+grant select,insert,update on public.employee_daily_activities to authenticated;
+grant select,insert,update,delete on public.vehicles to authenticated;
+grant select,insert,update on public.vehicle_bookings to authenticated;
+grant execute on function public.next_salesapp_number(text) to authenticated;
+grant execute on function public.create_inquiry(jsonb) to authenticated;
+grant execute on function public.update_inquiry(uuid,jsonb,text) to authenticated;
+grant execute on function public.convert_prospect(uuid,text,text,text) to authenticated;
+grant execute on function public.mark_loss_order(uuid,text,text) to authenticated;
+grant execute on function public.can_access_inquiry(uuid) to authenticated;
+
+-- Private file bucket: 10 MB per object, limited to common office and image formats.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('salesapp-inquiry-files','salesapp-inquiry-files',false,10485760,
+  array['image/jpeg','image/png','image/webp','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel.sheet.macroEnabled.12','application/acad','application/dwg'])
+on conflict (id) do update set public=false,file_size_limit=10485760,allowed_mime_types=excluded.allowed_mime_types;
+
+drop policy if exists "inquiry files read" on storage.objects;
+create policy "inquiry files read" on storage.objects for select to authenticated using (
+  bucket_id='salesapp-inquiry-files' and public.can_access_inquiry((storage.foldername(name))[1]::uuid)
+);
+drop policy if exists "inquiry files upload" on storage.objects;
+create policy "inquiry files upload" on storage.objects for insert to authenticated with check (
+  bucket_id='salesapp-inquiry-files' and public.can_access_inquiry((storage.foldername(name))[1]::uuid)
+);
