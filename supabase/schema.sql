@@ -713,3 +713,38 @@ drop policy if exists "visits read scope" on public.customer_visits;
 create policy "visits read scope" on public.customer_visits for select to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active));
 grant execute on function public.create_sales_activity(jsonb) to authenticated;
 grant execute on function public.update_sales_activity_odometer(uuid,text,text) to authenticated;
+
+
+-- Keep commercial pipeline status and project outcome status synchronized.
+create or replace function public.convert_prospect(p_id uuid,p_order_type text,p_po_number text,p_reason text)
+returns public.inquiries language plpgsql set search_path = ''
+as $$
+declare v_row public.inquiries; v_role text; v_code text;
+begin
+  if p_order_type not in ('N','R') then raise exception 'Tipe order harus N atau R.'; end if;
+  if nullif(trim(p_po_number),'') is null or nullif(trim(p_reason),'') is null then raise exception 'Nomor PO dan alasan konversi wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES') then raise exception 'Tidak memiliki izin konversi order.'; end if;
+  v_code:=private.next_salesapp_number(p_order_type);
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries set project_no=v_code,order_type=p_order_type,po_number=trim(p_po_number),status=case when p_order_type='N' then 'NEW_ORDER' else 'REPEAT_ORDER' end,project_status='GET_ORDER',converted_at=now()
+  where id=p_id and status in ('PROSPECT','IN_PROGRESS','QUOTATION_SENT','AWAITING_CUSTOMER') returning * into v_row;
+  if v_row.id is null then raise exception 'Prospect tidak ditemukan atau sudah dikonversi.'; end if;
+  return v_row;
+end;
+$$;
+create or replace function public.mark_loss_order(p_id uuid,p_reason text,p_remarks text default null)
+returns public.inquiries language plpgsql set search_path = ''
+as $$
+declare v_row public.inquiries; v_role text;
+begin
+  if nullif(trim(p_reason),'') is null then raise exception 'Alasan Loss Order wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES','MAINTENANCE') then raise exception 'Tidak memiliki izin menutup prospect.'; end if;
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries set loss_no=private.next_salesapp_number('L'),status='LOSS_ORDER',project_status='LOST',loss_reason=trim(p_reason),loss_remarks=nullif(trim(p_remarks),'')
+  where id=p_id and project_no is null and status not in ('LOSS_ORDER') returning * into v_row;
+  if v_row.id is null then raise exception 'Prospect tidak ditemukan atau sudah ditutup.'; end if;
+  return v_row;
+end;
+$$;
