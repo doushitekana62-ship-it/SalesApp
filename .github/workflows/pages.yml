@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html salesapp-v2.html salesapp-v2.css salesapp-v2.js dist/
-          node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/config.js','window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');"
+          node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/config.js','window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\n');"
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
