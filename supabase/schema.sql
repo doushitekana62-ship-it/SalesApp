@@ -43,8 +43,8 @@ declare v_year text := to_char(now() at time zone 'Asia/Jakarta','YY'); v_next i
 begin
   if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
   if p_code not in ('P','N','R','L') then raise exception 'Kode nomor tidak valid'; end if;
-  insert into public.number_counters(year2,last_number) values(v_year,1)
-  on conflict (year2) do update set last_number = public.number_counters.last_number + 1
+  insert into private.number_counters(year2,last_number) values(v_year,1)
+  on conflict (year2) do update set last_number = private.number_counters.last_number + 1
   returning last_number into v_next;
   if v_next > 999 then raise exception 'Nomor tahun ini sudah mencapai batas 999'; end if;
   return p_code || v_year || lpad(v_next::text,3,'0');
@@ -253,7 +253,7 @@ begin
   if nullif(trim(p_po_number),'') is null or nullif(trim(p_reason),'') is null then raise exception 'Nomor PO dan alasan konversi wajib diisi.'; end if;
   select role into v_role from public.profiles where id=auth.uid() and is_active;
   if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES') then raise exception 'Tidak memiliki izin konversi order.'; end if;
-  v_code := public.next_salesapp_number(p_order_type);
+  v_code := private.next_salesapp_number(p_order_type);
   perform set_config('app.change_reason',trim(p_reason),true);
   update public.inquiries set project_no=v_code,order_type=p_order_type,po_number=trim(p_po_number),
     status=case when p_order_type='N' then 'NEW_ORDER' else 'REPEAT_ORDER' end,converted_at=now()
@@ -391,8 +391,8 @@ as $$
   );
 $$;
 
-alter table public.number_counters enable row level security;
-revoke all on public.number_counters from anon, authenticated;
+alter table private.number_counters enable row level security;
+revoke all on private.number_counters from anon, authenticated;
 alter table public.profiles enable row level security;
 alter table public.inquiries enable row level security;
 alter table public.inquiry_history enable row level security;
@@ -409,23 +409,23 @@ drop policy if exists "self profile update" on public.profiles;
 create policy "self profile update" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
 
 drop policy if exists "inquiry read by assignment" on public.inquiries;
-create policy "inquiry read by assignment" on public.inquiries for select to authenticated using (public.can_access_inquiry(id));
+create policy "inquiry read by assignment" on public.inquiries for select to authenticated using (private.can_access_inquiry(id));
 drop policy if exists "sales maintenance create" on public.inquiries;
 create policy "sales maintenance create" on public.inquiries for insert to authenticated with check (
   created_by=auth.uid() and exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','SALES','MAINTENANCE'))
 );
 drop policy if exists "assigned inquiry update" on public.inquiries;
-create policy "assigned inquiry update" on public.inquiries for update to authenticated using (public.can_access_inquiry(id)) with check (public.can_access_inquiry(id));
+create policy "assigned inquiry update" on public.inquiries for update to authenticated using (private.can_access_inquiry(id)) with check (private.can_access_inquiry(id));
 
 drop policy if exists "history read" on public.inquiry_history;
-create policy "history read" on public.inquiry_history for select to authenticated using (public.can_access_inquiry(inquiry_id));
+create policy "history read" on public.inquiry_history for select to authenticated using (private.can_access_inquiry(inquiry_id));
 drop policy if exists "history insert via audit" on public.inquiry_history;
 create policy "history insert via audit" on public.inquiry_history for insert to authenticated with check (false);
 
 drop policy if exists "file metadata read" on public.inquiry_files;
-create policy "file metadata read" on public.inquiry_files for select to authenticated using (public.can_access_inquiry(inquiry_id));
+create policy "file metadata read" on public.inquiry_files for select to authenticated using (private.can_access_inquiry(inquiry_id));
 drop policy if exists "file metadata create" on public.inquiry_files;
-create policy "file metadata create" on public.inquiry_files for insert to authenticated with check (uploaded_by=auth.uid() and public.can_access_inquiry(inquiry_id));
+create policy "file metadata create" on public.inquiry_files for insert to authenticated with check (uploaded_by=auth.uid() and private.can_access_inquiry(inquiry_id));
 
 drop policy if exists "notifications own read" on public.notifications;
 create policy "notifications own read" on public.notifications for select to authenticated using (recipient_id=auth.uid());
@@ -468,25 +468,25 @@ grant select,insert,update on public.customer_visits to authenticated;
 grant select,insert,update on public.employee_daily_activities to authenticated;
 grant select,insert,update,delete on public.vehicles to authenticated;
 grant select,insert,update on public.vehicle_bookings to authenticated;
-grant execute on function public.next_salesapp_number(text) to authenticated;
+grant execute on function private.next_salesapp_number(text) to authenticated;
 grant execute on function public.create_inquiry(jsonb) to authenticated;
 grant execute on function public.update_inquiry(uuid,jsonb,text) to authenticated;
 grant execute on function public.convert_prospect(uuid,text,text,text) to authenticated;
 grant execute on function public.mark_loss_order(uuid,text,text) to authenticated;
 grant execute on function public.set_inquiry_status(uuid,text,text) to authenticated;
-grant execute on function public.can_access_inquiry(uuid) to authenticated;
+grant execute on function private.can_access_inquiry(uuid) to authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
 revoke all on function public.touch_inquiry_updated_at() from public, anon, authenticated;
-revoke all on function public.next_salesapp_number(text) from public, anon;
+revoke all on function private.next_salesapp_number(text) from public, anon;
 revoke all on function public.create_inquiry(jsonb) from public, anon;
 grant execute on function public.create_inquiry(jsonb) to authenticated;
 revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
 revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
-drop function if exists public.next_salesapp_number(text);
-drop function if exists public.can_access_inquiry(uuid);
+drop function if exists private.next_salesapp_number(text);
+drop function if exists private.can_access_inquiry(uuid);
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -496,9 +496,9 @@ on conflict (id) do update set public=false,file_size_limit=10485760,allowed_mim
 
 drop policy if exists "inquiry files read" on storage.objects;
 create policy "inquiry files read" on storage.objects for select to authenticated using (
-  bucket_id='salesapp-inquiry-files' and public.can_access_inquiry((storage.foldername(name))[1]::uuid)
+  bucket_id='salesapp-inquiry-files' and private.can_access_inquiry((storage.foldername(name))[1]::uuid)
 );
 drop policy if exists "inquiry files upload" on storage.objects;
 create policy "inquiry files upload" on storage.objects for insert to authenticated with check (
-  bucket_id='salesapp-inquiry-files' and public.can_access_inquiry((storage.foldername(name))[1]::uuid)
+  bucket_id='salesapp-inquiry-files' and private.can_access_inquiry((storage.foldername(name))[1]::uuid)
 );
