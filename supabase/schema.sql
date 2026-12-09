@@ -144,7 +144,7 @@ as $$
 declare v_profile public.profiles;
 begin
   if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
-  select * into v_profile from public.profiles where id=auth.uid() and is_active;
+  select id,full_name,role,division,is_active into v_profile from public.profiles where id=auth.uid() and is_active;
   if v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
   if v_profile.role='SALES' and new.inquiry_type<>'SALES' then raise exception 'Akun Sales hanya dapat membuat inquiry Sales.'; end if;
   if v_profile.role='MAINTENANCE' and new.inquiry_type<>'MAINTENANCE' then raise exception 'Akun Maintenance hanya dapat membuat inquiry Maintenance.'; end if;
@@ -468,7 +468,6 @@ grant select,insert,update on public.customer_visits to authenticated;
 grant select,insert,update on public.employee_daily_activities to authenticated;
 grant select,insert,update,delete on public.vehicles to authenticated;
 grant select,insert,update on public.vehicle_bookings to authenticated;
-grant execute on function private.next_salesapp_number(text) to authenticated;
 grant execute on function public.create_inquiry(jsonb) to authenticated;
 grant execute on function public.update_inquiry(uuid,jsonb,text) to authenticated;
 grant execute on function public.convert_prospect(uuid,text,text,text) to authenticated;
@@ -478,15 +477,17 @@ grant execute on function private.can_access_inquiry(uuid) to authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
 revoke all on function public.touch_inquiry_updated_at() from public, anon, authenticated;
-revoke all on function private.next_salesapp_number(text) from public, anon;
+revoke all on function private.next_salesapp_number(text) from public, anon, authenticated;
+revoke all on function private.prepare_inquiry_insert() from public, anon, authenticated;
 revoke all on function public.create_inquiry(jsonb) from public, anon;
 grant execute on function public.create_inquiry(jsonb) to authenticated;
 revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
 revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
-drop function if exists private.next_salesapp_number(text);
-drop function if exists private.can_access_inquiry(uuid);
+drop function if exists public.next_salesapp_number(text);
+drop function if exists public.can_access_inquiry(uuid);
+drop table if exists public.number_counters;
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
