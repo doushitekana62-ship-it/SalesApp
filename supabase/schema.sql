@@ -124,23 +124,26 @@ create trigger inquiry_audit_trigger before insert or update on public.inquiries
 for each row execute function public.audit_inquiry_change();
 
 create or replace function public.create_inquiry(p_data jsonb)
-returns public.inquiries language plpgsql security invoker set search_path = ''
-as $$
+returns public.inquiries language plpgsql security definer set search_path = ''
+as $
 declare v_profile public.profiles; v_row public.inquiries;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active;
-  if v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
+  if auth.uid() is null or v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
+  if v_profile.role='SALES' and coalesce(p_data->>'inquiry_type','SALES')<>'SALES' then raise exception 'Akun Sales hanya dapat membuat inquiry Sales.'; end if;
+  if v_profile.role='MAINTENANCE' and coalesce(p_data->>'inquiry_type','MAINTENANCE')<>'MAINTENANCE' then raise exception 'Akun Maintenance hanya dapat membuat inquiry Maintenance.'; end if;
   if nullif(trim(p_data->>'customer'),'') is null or nullif(trim(p_data->>'project_name'),'') is null or nullif(trim(p_data->>'description'),'') is null then
     raise exception 'Customer, nama project, dan deskripsi wajib diisi.';
   end if;
-  insert into public.inquiries(prospect_no,inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,technical_info,commercial_info)
+  insert into public.inquiries(prospect_no,inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,estimated_value,technical_info,commercial_info)
   values (
     public.next_salesapp_number('P'),
     coalesce(nullif(p_data->>'inquiry_type',''),case when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end),
     coalesce(nullif(p_data->>'received_date','')::date,current_date),
     trim(p_data->>'customer'),trim(p_data->>'project_name'),nullif(trim(p_data->>'contact_person'),''),nullif(trim(p_data->>'contact_email'),''),nullif(trim(p_data->>'contact_phone'),''),nullif(trim(p_data->>'inquiry_source'),''),trim(p_data->>'description'),nullif(trim(p_data->>'equipment'),''),auth.uid(),
-    case when v_profile.role in ('SALES','ADMIN') then coalesce((p_data->>'sales_pic_id')::uuid,auth.uid()) end,
-    case when v_profile.role='MAINTENANCE' then auth.uid() end,
+    case when v_profile.role in ('SALES','ADMIN') then coalesce(nullif(p_data->>'sales_pic_id','')::uuid,auth.uid()) end,
+    case when v_profile.role='MAINTENANCE' then auth.uid() else nullif(p_data->>'maintenance_pic_id','')::uuid end,
+    nullif(p_data->>'estimated_value','')::numeric,
     coalesce(p_data->'technical_info','{}'::jsonb),coalesce(p_data->'commercial_info','{}'::jsonb)
   ) returning * into v_row;
   return v_row;
@@ -419,7 +422,8 @@ create policy "booking update own or admin" on public.vehicle_bookings for updat
 
 grant select (id,full_name,role,division,is_active) on public.profiles to authenticated;
 grant update (full_name) on public.profiles to authenticated;
-grant select,insert,update on public.inquiries to authenticated;
+grant select,update on public.inquiries to authenticated;
+revoke insert on public.inquiries from anon, authenticated;
 grant select on public.inquiry_history to authenticated;
 grant select,insert on public.inquiry_files to authenticated;
 grant select,update on public.notifications to authenticated;
@@ -439,6 +443,7 @@ revoke all on function public.audit_inquiry_change() from public, anon, authenti
 revoke all on function public.next_salesapp_number(text) from public, anon;
 revoke all on function public.can_access_inquiry(uuid) from public, anon;
 revoke all on function public.create_inquiry(jsonb) from public, anon;
+grant execute on function public.create_inquiry(jsonb) to authenticated;
 revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
