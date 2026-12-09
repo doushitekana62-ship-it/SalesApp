@@ -99,3 +99,15 @@ Company vehicle users upload the start odometer photo first and the end odometer
 ## 10. Staged rollout compatibility
 
 The database RPCs accept both the new Inquiry Register payload and the previously deployed client payload while the feature branch is under review. Legacy visit rows may omit a vehicle master ID; the new Schedule & Vehicle RPC still requires a valid active company vehicle when the company-vehicle option is selected.
+
+
+## 11. Sales qualification rank definitions
+
+Use the same business definition for Inquiry Rank and Project Rank:
+
+- **AA** — Project is clear/confirmed and the customer is certain to issue the PO to us; no competitor.
+- **AB** — Project is clear/confirmed, but there is a competitor.
+- **BA** — Project is not yet clear/confirmed, and there is no competitor.
+- **BB** — Project is not yet clear/confirmed, and there is a competitor.
+
+These ranks describe two independent dimensions: project certainty and competitor presence. Do not reinterpret them as generic priority levels.
