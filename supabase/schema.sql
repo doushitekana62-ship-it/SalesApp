@@ -125,7 +125,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists inquiry_touch_updated_at on public.inquiries;
 create trigger inquiry_touch_updated_at before update on public.inquiries
@@ -277,7 +277,7 @@ begin
   if v_row.id is null then raise exception 'Inquiry tidak ditemukan atau akses ditolak.'; end if;
   return v_row;
 end;
-$;
+$$;
 
 create table if not exists public.inquiry_files (
   id uuid primary key default gen_random_uuid(),
