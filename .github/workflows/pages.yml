@@ -34,6 +34,10 @@ jobs:
           cp index.html salesapp-v2.html salesapp-v2.css salesapp-v2.js dist/
           node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/config.js','window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');"
           sed -i "s|src=\"config.js\"|src=\"config.js?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
+          sed -i "s|href=\"salesapp-v2.css\"|href=\"salesapp-v2.css?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
+          sed -i "s|src=\"salesapp-v2.js\"|src=\"salesapp-v2.js?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
+          grep -q "salesapp-v2.css?v=${GITHUB_SHA}" dist/salesapp-v2.html
+          grep -q "salesapp-v2.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           test -s dist/config.js
           grep -q "config.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           touch dist/.nojekyll
