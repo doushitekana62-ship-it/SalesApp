@@ -412,8 +412,7 @@ alter table public.vehicle_bookings enable row level security;
 
 drop policy if exists "active employee directory" on public.profiles;
 create policy "active employee directory" on public.profiles for select to authenticated using (is_active or id=(select auth.uid()));
-drop policy if exists "self profile update" on public.profiles;
-create policy "self profile update" on public.profiles for update to authenticated using (id=(select auth.uid())) with check (id=(select auth.uid()));
+-- Profile administration is restricted to active Admins; no self-service profile update policy.
 
 create or replace function private.is_active_admin()
 returns boolean language sql stable security definer set search_path = ''
