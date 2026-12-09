@@ -73,3 +73,41 @@ Add the initial vehicle list in Supabase **Table Editor → vehicles**. Vehicle 
 - Vehicle booking list and request form are present; odometer start/end photo capture and return workflow still need to be completed.
 - The current front end is an initial functional migration. Test all roles and RLS with separate test accounts before using company data.
 - Legacy Apps Script source files remain in the repository for reference, but the new page no longer calls the Apps Script endpoint.
+
+
+## 8. Sales overview and inquiry updates
+
+The inquiry register is the single place to create, open, and update inquiries. The creator is taken from the signed-in profile. Requester department is derived for Sales and Maintenance users; Admin can choose a department. The product/project field is analyzed together with Kind of Works.
+
+Kind of Works values: Melting Furnace, Holding Furnace, HT Furnace, Other Furnace, Dust Collector, Repair Works, Modification/Upgrade, Fuel Efficiency, Others.
+
+Inquiry and Project Rank accept AA, AB, BA, BB. The rank codes are intentionally shown without invented explanations until the business owner supplies their definitions.
+
+Quotation status is separate from Project Status:
+- Quotation: RELEASED / NOT_YET_RELEASED.
+- Project: UNDER_CUSTOMER_REVIEW / GET_ORDER / LOST / PROJECT_CANCELLED / UNKNOWN_RESPONSE.
+
+Engineering Cost Estimate, Quotation Release Value, and PO Value are stored separately in IDR. MOM images are stored in the private inquiry bucket, one file per meeting number (1–5), with a 10 MB limit per file.
+
+## 9. Schedule and vehicle workflow
+
+Customer Visit and Vehicle Booking are presented as one **Schedule & Vehicle** page. The underlying customer_visits record stores the activity schedule. Choosing a company vehicle creates a linked vehicle_bookings record for that calendar day; the database rejects overlapping bookings. Choosing a private vehicle does not create a vehicle booking and does not expose odometer photo controls.
+
+Company vehicle users upload the start odometer photo first and the end odometer photo after use. Photos are stored privately in `salesapp-vehicle-files` (JPG/PNG/WebP, maximum 10 MB). The booking status moves to DIPAKAI after the start photo and SELESAI after the end photo. Active employees can see the shared schedule and vehicle booking status.
+
+
+## 10. Staged rollout compatibility
+
+The database RPCs accept both the new Inquiry Register payload and the previously deployed client payload while the feature branch is under review. Legacy visit rows may omit a vehicle master ID; the new Schedule & Vehicle RPC still requires a valid active company vehicle when the company-vehicle option is selected.
+
+
+## 11. Sales qualification rank definitions
+
+Use the same business definition for Inquiry Rank and Project Rank:
+
+- **AA** — Project is clear/confirmed and the customer is certain to issue the PO to us; no competitor.
+- **AB** — Project is clear/confirmed, but there is a competitor.
+- **BA** — Project is not yet clear/confirmed, and there is no competitor.
+- **BB** — Project is not yet clear/confirmed, and there is a competitor.
+
+These ranks describe two independent dimensions: project certainty and competitor presence. Do not reinterpret them as generic priority levels.
