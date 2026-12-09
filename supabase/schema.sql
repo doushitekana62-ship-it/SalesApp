@@ -485,9 +485,6 @@ revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
 revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
-drop function if exists public.next_salesapp_number(text);
-drop function if exists public.can_access_inquiry(uuid);
-drop table if exists public.number_counters;
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -503,3 +500,8 @@ drop policy if exists "inquiry files upload" on storage.objects;
 create policy "inquiry files upload" on storage.objects for insert to authenticated with check (
   bucket_id='salesapp-inquiry-files' and private.can_access_inquiry((storage.foldername(name))[1]::uuid)
 );
+
+-- Remove legacy helpers and sequence table after all policies have been moved to the private schema.
+drop function if exists public.next_salesapp_number(text);
+drop function if exists public.can_access_inquiry(uuid);
+drop table if exists public.number_counters;
