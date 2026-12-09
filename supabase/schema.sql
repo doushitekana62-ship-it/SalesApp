@@ -483,6 +483,7 @@ grant execute on function public.convert_prospect(uuid,text,text,text) to authen
 grant execute on function public.mark_loss_order(uuid,text,text) to authenticated;
 grant execute on function public.set_inquiry_status(uuid,text,text) to authenticated;
 grant execute on function private.can_access_inquiry(uuid) to authenticated;
+grant execute on function private.next_salesapp_number(text) to authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
 revoke all on function public.touch_inquiry_updated_at() from public, anon, authenticated;
