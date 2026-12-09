@@ -1,6 +1,9 @@
 -- KAIZEN SalesApp core schema
 -- Apply this file once in Supabase SQL Editor after reviewing it.
 create extension if not exists pgcrypto;
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -28,12 +31,12 @@ drop trigger if exists on_auth_user_created_salesapp on auth.users;
 create trigger on_auth_user_created_salesapp after insert on auth.users
 for each row execute function public.handle_new_user();
 
-create table if not exists public.number_counters (
+create table if not exists private.number_counters (
   year2 char(2) primary key,
   last_number integer not null default 0 check (last_number between 0 and 999)
 );
 
-create or replace function public.next_salesapp_number(p_code text)
+create or replace function private.next_salesapp_number(p_code text)
 returns text language plpgsql security definer set search_path = ''
 as $$
 declare v_year text := to_char(now() at time zone 'Asia/Jakarta','YY'); v_next integer;
@@ -135,9 +138,31 @@ drop trigger if exists inquiry_audit_trigger on public.inquiries;
 create trigger inquiry_audit_trigger after insert or update on public.inquiries
 for each row execute function public.audit_inquiry_change();
 
+create or replace function private.prepare_inquiry_insert()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare v_profile public.profiles;
+begin
+  if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
+  select * into v_profile from public.profiles where id=auth.uid() and is_active;
+  if v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
+  if v_profile.role='SALES' and new.inquiry_type<>'SALES' then raise exception 'Akun Sales hanya dapat membuat inquiry Sales.'; end if;
+  if v_profile.role='MAINTENANCE' and new.inquiry_type<>'MAINTENANCE' then raise exception 'Akun Maintenance hanya dapat membuat inquiry Maintenance.'; end if;
+  new.prospect_no := private.next_salesapp_number('P');
+  new.created_by := auth.uid();
+  if v_profile.role='SALES' and new.sales_pic_id is null then new.sales_pic_id := auth.uid(); end if;
+  if v_profile.role='MAINTENANCE' and new.maintenance_pic_id is null then new.maintenance_pic_id := auth.uid(); end if;
+  return new;
+end;
+$;
+
+drop trigger if exists inquiry_prepare_insert on public.inquiries;
+create trigger inquiry_prepare_insert before insert on public.inquiries
+for each row execute function private.prepare_inquiry_insert();
+
 create or replace function public.create_inquiry(p_data jsonb)
-returns public.inquiries language plpgsql security definer set search_path = ''
-as $$
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $
 declare v_profile public.profiles; v_row public.inquiries;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active;
@@ -147,7 +172,7 @@ begin
   if nullif(trim(p_data->>'customer'),'') is null or nullif(trim(p_data->>'project_name'),'') is null or nullif(trim(p_data->>'description'),'') is null then
     raise exception 'Customer, nama project, dan deskripsi wajib diisi.';
   end if;
-  insert into public.inquiries(prospect_no,inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,estimated_value,technical_info,commercial_info)
+  insert into public.inquiries(inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,estimated_value,technical_info,commercial_info)
   values (
     public.next_salesapp_number('P'),
     coalesce(nullif(p_data->>'inquiry_type',''),case when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end),
@@ -352,7 +377,7 @@ create table if not exists public.vehicle_bookings (
   check (end_odometer is null or start_odometer is null or end_odometer >= start_odometer)
 );
 
-create or replace function public.can_access_inquiry(p_inquiry_id uuid)
+create or replace function private.can_access_inquiry(p_inquiry_id uuid)
 returns boolean language sql stable security definer set search_path = ''
 as $$
   select exists(
@@ -436,8 +461,7 @@ create policy "booking update own or admin" on public.vehicle_bookings for updat
 
 grant select (id,full_name,role,division,is_active) on public.profiles to authenticated;
 grant update (full_name) on public.profiles to authenticated;
-grant select,update on public.inquiries to authenticated;
-revoke insert on public.inquiries from anon, authenticated;
+grant select,insert,update on public.inquiries to authenticated;
 grant select on public.inquiry_history to authenticated;
 grant select,insert on public.inquiry_files to authenticated;
 grant select,insert,update on public.notifications to authenticated;
@@ -463,6 +487,8 @@ revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
 revoke all on function public.convert_prospect(uuid,text,text,text) from public, anon;
 revoke all on function public.mark_loss_order(uuid,text,text) from public, anon;
 revoke all on function public.set_inquiry_status(uuid,text,text) from public, anon;
+drop function if exists public.next_salesapp_number(text);
+drop function if exists public.can_access_inquiry(uuid);
 
 -- Private file bucket: 10 MB per object, limited to common office and image formats.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
