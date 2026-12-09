@@ -27,17 +27,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          CONFIG_FILE: config-${{ github.sha }}.js
         run: |
           mkdir -p dist
           cp index.html salesapp-v2.html salesapp-v2.css salesapp-v2.js dist/
-          CONFIG_FILE="config-${GITHUB_SHA}.js"
-          node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/'+process.env.CONFIG_FILE,'window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');" 
+          node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/'+process.env.CONFIG_FILE,'window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');"
           sed -i "s|src=\"config.js\"|src=\"${CONFIG_FILE}\"|" dist/salesapp-v2.html
           touch dist/.nojekyll
-        env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          CONFIG_FILE: config-${{ github.sha }}.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
