@@ -13,6 +13,8 @@ The new entry page is `salesapp-v2.html`; root `index.html` redirects to it. The
 - KAIZEN workspace UI: Dashboard, Inquiry Register, Input & Update, Customer Visit, Vehicle Booking, Analytics & Reports, Notifications.
 - Supabase email/password authentication and employee profile roles.
 - Role-aware inquiry editing through database RPC.
+- Admin User Management with server-side account creation, employee self-registration (pending approval), role/division assignment, activation/deactivation, and employee directory fields.
+- Active employees can change their own password from My Account; inactive/pending accounts cannot enter the app.
 - Prospect / Project / Loss references: P, N, R, L with one shared yearly sequence.
 - Conversion keeps the original Prospect number and assigns a new N/R project number. Loss Order receives its own L number.
 - Mandatory reason for inquiry changes; database trigger writes old/new values to inquiry history.
@@ -30,6 +32,10 @@ See [supabase/SETUP.md](supabase/SETUP.md) and [supabase/schema.sql](supabase/sc
 GitHub Pages must use **GitHub Actions** as its source. Add repository Variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` under **Settings → Secrets and variables → Actions → Variables**.
 
 Do not place the Supabase `service_role` or secret key in GitHub or browser code.
+
+## Employee account setup
+
+See `supabase/SETUP.md` for initial Admin bootstrap. The `admin-create-employee` Edge Function is deployed with JWT verification and performs Admin authorization server-side. Its service-role key remains in Supabase, never in the browser.
 
 ## Not production-complete yet
 
