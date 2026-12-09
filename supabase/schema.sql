@@ -140,7 +140,7 @@ for each row execute function public.audit_inquiry_change();
 
 create or replace function private.prepare_inquiry_insert()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_profile public.profiles;
 begin
   if auth.uid() is null then raise exception 'Autentikasi diperlukan.'; end if;
@@ -154,7 +154,7 @@ begin
   if v_profile.role='MAINTENANCE' and new.maintenance_pic_id is null then new.maintenance_pic_id := auth.uid(); end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists inquiry_prepare_insert on public.inquiries;
 create trigger inquiry_prepare_insert before insert on public.inquiries
@@ -162,7 +162,7 @@ for each row execute function private.prepare_inquiry_insert();
 
 create or replace function public.create_inquiry(p_data jsonb)
 returns public.inquiries language plpgsql security invoker set search_path = ''
-as $
+as $$
 declare v_profile public.profiles; v_row public.inquiries;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active;
@@ -174,7 +174,6 @@ begin
   end if;
   insert into public.inquiries(inquiry_type,received_date,customer,project_name,contact_person,contact_email,contact_phone,inquiry_source,description,equipment,created_by,sales_pic_id,maintenance_pic_id,estimated_value,technical_info,commercial_info)
   values (
-    public.next_salesapp_number('P'),
     coalesce(nullif(p_data->>'inquiry_type',''),case when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end),
     coalesce(nullif(p_data->>'received_date','')::date,current_date),
     trim(p_data->>'customer'),trim(p_data->>'project_name'),nullif(trim(p_data->>'contact_person'),''),nullif(trim(p_data->>'contact_email'),''),nullif(trim(p_data->>'contact_phone'),''),nullif(trim(p_data->>'inquiry_source'),''),trim(p_data->>'description'),nullif(trim(p_data->>'equipment'),''),auth.uid(),
@@ -480,7 +479,6 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 revoke all on function public.audit_inquiry_change() from public, anon, authenticated;
 revoke all on function public.touch_inquiry_updated_at() from public, anon, authenticated;
 revoke all on function public.next_salesapp_number(text) from public, anon;
-revoke all on function public.can_access_inquiry(uuid) from public, anon;
 revoke all on function public.create_inquiry(jsonb) from public, anon;
 grant execute on function public.create_inquiry(jsonb) to authenticated;
 revoke all on function public.update_inquiry(uuid,jsonb,text) from public, anon;
