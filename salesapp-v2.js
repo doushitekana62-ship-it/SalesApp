@@ -1,6 +1,8 @@
 (()=>{"use strict";
 const C=window.SALESAPP_CONFIG||{},$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let sb,me,rows=[],staff=[],current=null,activePage="dashboard";
+// Capture sidebar navigation at document level so it is independent of bind() initialization.
+document.addEventListener("click",e=>{const item=e.target.closest("#mainNav [data-page]");if(!item)return;e.preventDefault();const target=item.dataset.page;if(target)page(target);},true);
 const roles=()=>me?.role||"",manager=()=>["ADMIN","MANAGEMENT","DIRECTOR"].includes(roles());
 const msg=(s,bad=false)=>{const n=$("appNotice");n.hidden=!s;n.textContent=s;n.className="notice"+(bad?" error":"");};
 const pill=s=>'<span class="status-pill status-'+esc(s)+'">'+esc(({PROSPECT:"Prospect",IN_PROGRESS:"In Progress",QUOTATION_SENT:"Quotation Sent",AWAITING_CUSTOMER:"Awaiting Customer",NEW_ORDER:"New Order",REPEAT_ORDER:"Repeat Order",LOSS_ORDER:"Loss Order"})[s]||s)+'</span>';
@@ -144,7 +146,7 @@ function bind(){
  $("employeeSearch").oninput=loadEmployees;$("employeeStatusFilter").onchange=loadEmployees;$("employeeDivisionFilter").onchange=loadEmployees;
  $("employeeRows").onclick=e=>{const save=e.target.closest("[data-save-employee]");const toggle=e.target.closest("[data-toggle-employee]");if(save)saveEmployee(save.dataset.saveEmployee);if(toggle)toggleEmployee(toggle.dataset.toggleEmployee,toggle.dataset.active==="true");};
  $("changePasswordForm").onsubmit=changePassword;
- $("mainNav").onclick=e=>{let b=e.target.closest("[data-page]");if(b)page(b.dataset.page);};
+
  document.addEventListener("dblclick",e=>{const row=e.target.closest("tr[data-open]");if(row)detail(row.dataset.open);});
  document.addEventListener("click",e=>{let b=e.target.closest("[data-action=new-inquiry]");if(b)createForm();let c=e.target.closest("[data-close]");if(c)$(c.dataset.close).close();});
  $("inquiryForm").onsubmit=submitInquiry;$("inquirySearch").oninput=renderInquiries;$("statusFilter").onchange=renderInquiries;$("typeFilter").onchange=renderInquiries;$("managementForm").onsubmit=submitManagement;$("fileUploadForm").onsubmit=upload;
