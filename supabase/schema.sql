@@ -552,3 +552,164 @@ create policy "inquiry files upload" on storage.objects for insert to authentica
 drop function if exists public.next_salesapp_number(text);
 drop function if exists public.can_access_inquiry(uuid);
 drop table if exists public.number_counters;
+
+
+
+-- Sales overview and unified activity extension (2026-12-09)
+alter table public.inquiries
+  add column if not exists requester_department text not null default 'OTHERS',
+  add column if not exists work_type text,
+  add column if not exists inquiry_rank text,
+  add column if not exists project_rank text,
+  add column if not exists quotation_status text not null default 'NOT_YET_RELEASED',
+  add column if not exists project_status text not null default 'UNKNOWN_RESPONSE',
+  add column if not exists engineering_cost_estimate numeric(18,2),
+  add column if not exists quotation_release_value numeric(18,2),
+  add column if not exists po_value numeric(18,2);
+alter table public.inquiries alter column description set default '';
+alter table public.inquiries alter column description drop not null;
+alter table public.inquiries drop constraint if exists inquiries_requester_department_check;
+alter table public.inquiries add constraint inquiries_requester_department_check check (requester_department in ('SALES','MAINTENANCE','ENGINEERING','OTHERS'));
+alter table public.inquiries drop constraint if exists inquiries_work_type_check;
+alter table public.inquiries add constraint inquiries_work_type_check check (work_type is null or work_type in ('Melting Furnace','Holding Furnace','HT Furnace','Other Furnace','Dust Collector','Repair Works','Modification/Upgrade','Fuel Efficiency','Others'));
+alter table public.inquiries drop constraint if exists inquiries_inquiry_rank_check;
+alter table public.inquiries add constraint inquiries_inquiry_rank_check check (inquiry_rank is null or inquiry_rank in ('AA','AB','BA','BB'));
+alter table public.inquiries drop constraint if exists inquiries_project_rank_check;
+alter table public.inquiries add constraint inquiries_project_rank_check check (project_rank is null or project_rank in ('AA','AB','BA','BB'));
+alter table public.inquiries drop constraint if exists inquiries_quotation_status_check;
+alter table public.inquiries add constraint inquiries_quotation_status_check check (quotation_status in ('RELEASED','NOT_YET_RELEASED'));
+alter table public.inquiries drop constraint if exists inquiries_project_status_check;
+alter table public.inquiries add constraint inquiries_project_status_check check (project_status in ('UNDER_CUSTOMER_REVIEW','GET_ORDER','LOST','PROJECT_CANCELLED','UNKNOWN_RESPONSE'));
+alter table public.inquiry_files add column if not exists meeting_no integer;
+alter table public.inquiry_files add column if not exists caption text;
+alter table public.inquiry_files drop constraint if exists inquiry_files_meeting_no_check;
+alter table public.inquiry_files add constraint inquiry_files_meeting_no_check check (meeting_no is null or meeting_no between 1 and 5);
+alter table public.customer_visits alter column customer drop not null;
+alter table public.customer_visits add column if not exists vehicle_type text not null default 'COMPANY';
+alter table public.customer_visits add column if not exists vehicle_id uuid references public.vehicles(id);
+alter table public.customer_visits drop constraint if exists customer_visits_vehicle_type_check;
+alter table public.customer_visits add constraint customer_visits_vehicle_type_check check (vehicle_type in ('COMPANY','PRIVATE'));
+alter table public.customer_visits drop constraint if exists customer_visits_vehicle_consistency_check;
+alter table public.customer_visits add constraint customer_visits_vehicle_consistency_check check ((vehicle_type='COMPANY' and vehicle_id is not null) or (vehicle_type='PRIVATE' and vehicle_id is null));
+alter table public.vehicle_bookings add column if not exists customer_visit_id uuid references public.customer_visits(id) on delete set null;
+create unique index if not exists vehicle_bookings_customer_visit_unique on public.vehicle_bookings(customer_visit_id) where customer_visit_id is not null;
+create index if not exists inquiries_work_type_idx on public.inquiries(work_type);
+create index if not exists inquiries_rank_idx on public.inquiries(inquiry_rank,project_rank);
+create index if not exists inquiries_requester_department_idx on public.inquiries(requester_department);
+create index if not exists inquiries_project_status_idx on public.inquiries(project_status);
+
+-- The active profile determines who created the inquiry; Sales/Maintenance requester departments are enforced server-side.
+create or replace function public.create_inquiry(p_data jsonb)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_profile public.profiles; v_row public.inquiries; v_department text;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active;
+  if auth.uid() is null or v_profile.id is null or v_profile.role not in ('ADMIN','SALES','MAINTENANCE') then raise exception 'Akun tidak memiliki izin membuat inquiry.'; end if;
+  if v_profile.role='SALES' and coalesce(p_data->>'requester_department','SALES')<>'SALES' then raise exception 'Requester department akun Sales harus SALES.'; end if;
+  if v_profile.role='MAINTENANCE' and coalesce(p_data->>'requester_department','MAINTENANCE')<>'MAINTENANCE' then raise exception 'Requester department akun Maintenance harus MAINTENANCE.'; end if;
+  v_department := case when v_profile.role='ADMIN' then coalesce(nullif(p_data->>'requester_department',''),'OTHERS') when v_profile.role='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end;
+  if nullif(trim(p_data->>'customer'),'') is null or nullif(trim(p_data->>'project_name'),'') is null or nullif(trim(p_data->>'work_type'),'') is null then raise exception 'Customer, nama product/project, dan kind of works wajib diisi.'; end if;
+  insert into public.inquiries(inquiry_type,requester_department,work_type,inquiry_rank,received_date,customer,project_name,contact_person,description,equipment,created_by,sales_pic_id,maintenance_pic_id,estimated_value,technical_info,commercial_info,quotation_status,project_status)
+  values(case when v_department='MAINTENANCE' then 'MAINTENANCE' else 'SALES' end,v_department,nullif(trim(p_data->>'work_type'),''),nullif(p_data->>'inquiry_rank',''),coalesce(nullif(p_data->>'received_date','')::date,current_date),trim(p_data->>'customer'),trim(p_data->>'project_name'),nullif(trim(p_data->>'contact_person'),''),'',null,auth.uid(),case when v_profile.role in ('SALES','ADMIN') then auth.uid() end,nullif(p_data->>'maintenance_pic_id','')::uuid,nullif(p_data->>'estimated_value','')::numeric,'{}'::jsonb,'{}'::jsonb,'NOT_YET_RELEASED','UNKNOWN_RESPONSE')
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+
+create or replace function public.update_inquiry(p_id uuid,p_changes jsonb,p_reason text)
+returns public.inquiries language plpgsql security invoker set search_path = ''
+as $$
+declare v_role text; v_row public.inquiries; v_key text; v_allowed text[];
+begin
+  if nullif(trim(p_reason),'') is null then raise exception 'Alasan perubahan wajib diisi.'; end if;
+  select role into v_role from public.profiles where id=auth.uid() and is_active;
+  if v_role is null then raise exception 'Akun tidak aktif.'; end if;
+  if v_role='ADMIN' then v_allowed:=array['customer','project_name','contact_person','description','equipment','technical_info','commercial_info','quotation_no','estimated_value','sales_pic_id','maintenance_pic_id','engineering_pic_id','planner_pic_id','management_pic_id','deadline','progress','planning_status','estimated_delivery_date','actual_delivery_date','requester_department','work_type','inquiry_rank','project_rank','quotation_status','project_status','engineering_cost_estimate','quotation_release_value','po_value'];
+  elsif v_role in ('SALES','MAINTENANCE') then v_allowed:=array['customer','project_name','contact_person','description','equipment','technical_info','commercial_info','quotation_no','estimated_value','work_type','inquiry_rank','project_rank','quotation_status','project_status','quotation_release_value','po_value'];
+  elsif v_role='ENGINEERING' then v_allowed:=array['equipment','technical_info','engineering_cost_estimate'];
+  elsif v_role='PLANNER' then v_allowed:=array['deadline','progress','planning_status','estimated_delivery_date','actual_delivery_date'];
+  elsif v_role in ('MANAGEMENT','DIRECTOR') then v_allowed:=array['sales_pic_id','maintenance_pic_id','engineering_pic_id','planner_pic_id','management_pic_id','deadline','project_status','project_rank'];
+  else raise exception 'Role tidak memiliki izin update.'; end if;
+  for v_key in select jsonb_object_keys(p_changes) loop if not (v_key=any(v_allowed)) then raise exception 'Field % tidak boleh diubah oleh role %.',v_key,v_role; end if; end loop;
+  perform set_config('app.change_reason',trim(p_reason),true);
+  update public.inquiries i set
+    customer=coalesce(p_changes->>'customer',i.customer),project_name=coalesce(p_changes->>'project_name',i.project_name),
+    contact_person=case when p_changes ? 'contact_person' then nullif(p_changes->>'contact_person','') else i.contact_person end,
+    description=coalesce(p_changes->>'description',i.description),equipment=case when p_changes ? 'equipment' then nullif(p_changes->>'equipment','') else i.equipment end,
+    technical_info=coalesce(p_changes->'technical_info',i.technical_info),commercial_info=coalesce(p_changes->'commercial_info',i.commercial_info),
+    quotation_no=case when p_changes ? 'quotation_no' then nullif(p_changes->>'quotation_no','') else i.quotation_no end,
+    estimated_value=case when p_changes ? 'estimated_value' then nullif(p_changes->>'estimated_value','')::numeric else i.estimated_value end,
+    sales_pic_id=case when p_changes ? 'sales_pic_id' then nullif(p_changes->>'sales_pic_id','')::uuid else i.sales_pic_id end,
+    maintenance_pic_id=case when p_changes ? 'maintenance_pic_id' then nullif(p_changes->>'maintenance_pic_id','')::uuid else i.maintenance_pic_id end,
+    engineering_pic_id=case when p_changes ? 'engineering_pic_id' then nullif(p_changes->>'engineering_pic_id','')::uuid else i.engineering_pic_id end,
+    planner_pic_id=case when p_changes ? 'planner_pic_id' then nullif(p_changes->>'planner_pic_id','')::uuid else i.planner_pic_id end,
+    management_pic_id=case when p_changes ? 'management_pic_id' then nullif(p_changes->>'management_pic_id','')::uuid else i.management_pic_id end,
+    deadline=case when p_changes ? 'deadline' then nullif(p_changes->>'deadline','')::date else i.deadline end,
+    progress=case when p_changes ? 'progress' then (p_changes->>'progress')::integer else i.progress end,
+    planning_status=case when p_changes ? 'planning_status' then nullif(p_changes->>'planning_status','') else i.planning_status end,
+    estimated_delivery_date=case when p_changes ? 'estimated_delivery_date' then nullif(p_changes->>'estimated_delivery_date','')::date else i.estimated_delivery_date end,
+    actual_delivery_date=case when p_changes ? 'actual_delivery_date' then nullif(p_changes->>'actual_delivery_date','')::date else i.actual_delivery_date end,
+    requester_department=case when p_changes ? 'requester_department' then p_changes->>'requester_department' else i.requester_department end,
+    work_type=case when p_changes ? 'work_type' then nullif(p_changes->>'work_type','') else i.work_type end,
+    inquiry_rank=case when p_changes ? 'inquiry_rank' then nullif(p_changes->>'inquiry_rank','') else i.inquiry_rank end,
+    project_rank=case when p_changes ? 'project_rank' then nullif(p_changes->>'project_rank','') else i.project_rank end,
+    quotation_status=case when p_changes ? 'quotation_status' then p_changes->>'quotation_status' else i.quotation_status end,
+    project_status=case when p_changes ? 'project_status' then p_changes->>'project_status' else i.project_status end,
+    engineering_cost_estimate=case when p_changes ? 'engineering_cost_estimate' then nullif(p_changes->>'engineering_cost_estimate','')::numeric else i.engineering_cost_estimate end,
+    quotation_release_value=case when p_changes ? 'quotation_release_value' then nullif(p_changes->>'quotation_release_value','')::numeric else i.quotation_release_value end,
+    po_value=case when p_changes ? 'po_value' then nullif(p_changes->>'po_value','')::numeric else i.po_value end
+  where i.id=p_id and (v_role in ('ADMIN','MANAGEMENT','DIRECTOR') or (v_role='SALES' and (i.created_by=auth.uid() or i.sales_pic_id=auth.uid())) or (v_role='MAINTENANCE' and (i.created_by=auth.uid() or i.maintenance_pic_id=auth.uid())) or (v_role='ENGINEERING' and i.engineering_pic_id=auth.uid()) or (v_role='PLANNER' and i.planner_pic_id=auth.uid()))
+  returning * into v_row;
+  if v_row.id is null then raise exception 'Inquiry tidak ditemukan atau akses ditolak.'; end if;
+  return v_row;
+end;
+$$;
+
+create or replace function public.create_sales_activity(p_data jsonb)
+returns jsonb language plpgsql security invoker set search_path = ''
+as $$
+declare v_profile public.profiles; v_date date; v_type text; v_vehicle uuid; v_visit public.customer_visits; v_booking public.vehicle_bookings; v_start timestamptz; v_end timestamptz;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active;
+  if v_profile.id is null then raise exception 'Akun tidak aktif.'; end if;
+  v_date:=coalesce(nullif(p_data->>'visit_date','')::date,current_date);v_type:=coalesce(nullif(p_data->>'vehicle_type',''),'COMPANY');v_vehicle:=nullif(p_data->>'vehicle_id','')::uuid;
+  if v_type not in ('COMPANY','PRIVATE') then raise exception 'Jenis kendaraan tidak valid.'; end if;
+  if v_type='COMPANY' and v_vehicle is null then raise exception 'Pilih kendaraan perusahaan.'; end if;
+  if v_type='PRIVATE' then v_vehicle:=null; end if;
+  if nullif(trim(p_data->>'purpose'),'') is null then raise exception 'Rencana kegiatan wajib diisi.'; end if;
+  if v_type='COMPANY' and not exists(select 1 from public.vehicles where id=v_vehicle and is_active) then raise exception 'Kendaraan tidak tersedia.'; end if;
+  insert into public.customer_visits(visit_date,customer,purpose,vehicle_plate,notes,employee_id,vehicle_type,vehicle_id)
+  values(v_date,nullif(trim(p_data->>'customer'),''),trim(p_data->>'purpose'),case when v_vehicle is not null then (select plate_number from public.vehicles where id=v_vehicle and is_active) else null end,nullif(trim(p_data->>'notes'),''),auth.uid(),v_type,v_vehicle) returning * into v_visit;
+  if v_type='COMPANY' then
+    v_start:=v_date::timestamp at time zone 'Asia/Jakarta';v_end:=(v_date+1)::timestamp at time zone 'Asia/Jakarta';
+    if exists(select 1 from public.vehicle_bookings b where b.vehicle_id=v_vehicle and b.status in ('BOOKING','DIPAKAI') and b.start_at<v_end and b.end_at>v_start) then raise exception 'Kendaraan sudah dipesan pada tanggal tersebut.'; end if;
+    insert into public.vehicle_bookings(vehicle_id,borrower_id,start_at,end_at,purpose,status,customer_visit_id) values(v_vehicle,auth.uid(),v_start,v_end,trim(p_data->>'purpose'),'BOOKING',v_visit.id) returning * into v_booking;
+  end if;
+  return jsonb_build_object('visit_id',v_visit.id,'booking_id',v_booking.id,'vehicle_type',v_type);
+end;
+$$;
+
+create or replace function public.update_sales_activity_odometer(p_booking_id uuid,p_start_path text,p_end_path text)
+returns void language plpgsql security invoker set search_path = ''
+as $$
+declare v_start_path text;
+begin
+  select start_photo_path into v_start_path from public.vehicle_bookings where id=p_booking_id and (borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
+  if not found then raise exception 'Booking tidak ditemukan atau akses ditolak.'; end if;
+  if nullif(p_end_path,'') is not null and nullif(p_start_path,'') is null and v_start_path is null then raise exception 'Foto KM awal harus diunggah sebelum foto KM akhir.'; end if;
+  update public.vehicle_bookings b set start_photo_path=coalesce(nullif(p_start_path,''),b.start_photo_path),end_photo_path=coalesce(nullif(p_end_path,''),b.end_photo_path),status=case when nullif(p_end_path,'') is not null then 'SELESAI' when nullif(p_start_path,'') is not null then 'DIPAKAI' else b.status end where b.id=p_booking_id;
+end;
+$$;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('salesapp-vehicle-files','salesapp-vehicle-files',false,10485760,array['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set public=false,file_size_limit=10485760,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists "vehicle photos read" on storage.objects;
+create policy "vehicle photos read" on storage.objects for select to authenticated using (bucket_id='salesapp-vehicle-files' and exists(select 1 from public.vehicle_bookings b where b.id=(storage.foldername(name))[1]::uuid and (b.borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')))));
+drop policy if exists "vehicle photos upload" on storage.objects;
+create policy "vehicle photos upload" on storage.objects for insert to authenticated with check (bucket_id='salesapp-vehicle-files' and exists(select 1 from public.vehicle_bookings b where b.id=(storage.foldername(name))[1]::uuid and b.borrower_id=auth.uid()));
+drop policy if exists "visits read scope" on public.customer_visits;
+create policy "visits read scope" on public.customer_visits for select to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active));
+grant execute on function public.create_sales_activity(jsonb) to authenticated;
+grant execute on function public.update_sales_activity_odometer(uuid,text,text) to authenticated;
