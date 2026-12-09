@@ -355,6 +355,8 @@ as $$
   );
 $$;
 
+alter table public.number_counters enable row level security;
+revoke all on public.number_counters from anon, authenticated;
 alter table public.profiles enable row level security;
 alter table public.inquiries enable row level security;
 alter table public.inquiry_history enable row level security;
@@ -426,7 +428,7 @@ grant select,update on public.inquiries to authenticated;
 revoke insert on public.inquiries from anon, authenticated;
 grant select on public.inquiry_history to authenticated;
 grant select,insert on public.inquiry_files to authenticated;
-grant select,update on public.notifications to authenticated;
+grant select,insert,update on public.notifications to authenticated;
 grant select,insert,update on public.customer_visits to authenticated;
 grant select,insert,update on public.employee_daily_activities to authenticated;
 grant select,insert,update,delete on public.vehicles to authenticated;
