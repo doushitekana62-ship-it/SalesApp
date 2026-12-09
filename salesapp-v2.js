@@ -78,6 +78,7 @@ async function saveEmployee(id){
 }
 async function toggleEmployee(id,active){
  if(id===me.id&&!active){$("employeeMessage").textContent="Akun Admin yang sedang digunakan tidak dapat dinonaktifkan.";return;}
+ if(!active){const role=document.querySelector('[data-emp-role="'+id+'"]')?.value;const division=document.querySelector('[data-emp-division="'+id+'"]')?.value;if(role==="PENDING"||!role||division==="UNASSIGNED"||!division){$("employeeMessage").textContent="Simpan role dan division terlebih dahulu sebelum menyetujui pendaftaran.";return;}}
  const {error}=await sb.from("profiles").update({is_active:!active}).eq("id",id);
  $("employeeMessage").textContent=error?.message||(!active?"Akun disetujui/diaktifkan.":"Akun dinonaktifkan.");
  if(!error)await loadEmployees();
