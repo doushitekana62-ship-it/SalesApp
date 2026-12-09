@@ -237,7 +237,7 @@ begin
     actual_delivery_date=case when p_changes ? 'actual_delivery_date' then nullif(p_changes->>'actual_delivery_date','')::date else i.actual_delivery_date end
   where i.id=p_id and (
     v_role in ('ADMIN','MANAGEMENT','DIRECTOR') or
-    (v_role in ('SALES','MAINTENANCE') and (i.created_by=auth.uid() or i.sales_pic_id=auth.uid() or i.maintenance_pic_id=auth.uid())) or
+    ((v_role='SALES' and (i.created_by=auth.uid() or i.sales_pic_id=auth.uid())) or (v_role='MAINTENANCE' and (i.created_by=auth.uid() or i.maintenance_pic_id=auth.uid()))) or
     (v_role='ENGINEERING' and i.engineering_pic_id=auth.uid()) or
     (v_role='PLANNER' and i.planner_pic_id=auth.uid())
   ) returning * into v_row;
@@ -386,7 +386,7 @@ as $$
     join public.profiles p on p.id=auth.uid() and p.is_active
     where i.id=p_inquiry_id and (
       p.role in ('ADMIN','MANAGEMENT','DIRECTOR') or
-      (p.role in ('SALES','MAINTENANCE') and (i.created_by=p.id or i.sales_pic_id=p.id or i.maintenance_pic_id=p.id)) or
+      ((p.role='SALES' and (i.created_by=p.id or i.sales_pic_id=p.id)) or (p.role='MAINTENANCE' and (i.created_by=p.id or i.maintenance_pic_id=p.id))) or
       (p.role='ENGINEERING' and i.engineering_pic_id=p.id) or
       (p.role='PLANNER' and i.planner_pic_id=p.id)
     )
