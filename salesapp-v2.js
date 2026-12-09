@@ -91,6 +91,40 @@ async function submitInquiry(e){e.preventDefault();const f=e.currentTarget,v=Obj
  }catch(x){$("inquiryFormMessage").textContent=x.message||String(x);}finally{$("saveInquiryButton").disabled=false;}}
 async function submitManagement(e){e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries()),reason=v.change_reason;delete v.change_reason;const {error}=await sb.rpc("update_inquiry",{p_id:current.id,p_changes:v,p_reason:reason});if(error){$("detailMessage").textContent=error.message;return;}await refresh();detail(current.id);}
 async function upload(e){e.preventDefault();const files=[...$("inquiryFile").files];if(!files.length)return;try{await uploadMomFiles(current.id,files.map(file=>[null,file]));await loadFiles();$("detailMessage").textContent="Foto MOM berhasil ditambahkan.";}catch(err){$("detailMessage").textContent=err.message;}}
+async function loadEmployees(){
+ const body=$("employeeRows");if(!body)return;
+ $("employeeMessage").textContent="Memuat daftar karyawan…";
+ const {data,error}=await sb.from("profiles").select("id,full_name,email,role,division,assigned_pic_name,employee_code,is_active,created_at").order("full_name");
+ if(error){$("employeeMessage").textContent=error.message;body.innerHTML='<tr><td colspan="8" class="empty">Gagal memuat data karyawan.</td></tr>';return;}
+ const query=($("employeeSearch").value||"").trim().toLowerCase();
+ const status=$("employeeStatusFilter").value,division=$("employeeDivisionFilter").value;
+ const all=data||[];
+ $("employeeTotal").textContent=all.length;
+ $("employeeActive").textContent=all.filter(x=>x.is_active).length;
+ $("employeePending").textContent=all.filter(x=>!x.is_active&&x.role==="PENDING").length;
+ $("employeeInactive").textContent=all.filter(x=>!x.is_active&&x.role!=="PENDING").length;
+ const filtered=all.filter(x=>{
+  const hay=[x.employee_code,x.full_name,x.email,x.role,x.division].join(" ").toLowerCase();
+  const state=x.is_active?"active":x.role==="PENDING"?"pending":"inactive";
+  return (!query||hay.includes(query))&&(!status||status===state)&&(!division||x.division===division);
+ });
+ body.innerHTML=filtered.map(x=>'<tr data-employee-row="'+esc(x.id)+'"><td>'+esc(x.employee_code||"—")+'</td><td><input data-field="full_name" value="'+esc(x.full_name||"")+'"></td><td>'+esc(x.email||"—")+'</td><td><select data-field="role">'+["PENDING","ADMIN","SALES","MAINTENANCE","ENGINEERING","PLANNER","MANAGEMENT","DIRECTOR"].map(v=>'<option value="'+v+'"'+(x.role===v?" selected":"")+'>'+v+'</option>').join("")+'</select></td><td><select data-field="division">'+["UNASSIGNED","ADMIN","SALES","MAINTENANCE","ENGINEERING","PLANNER","MANAGEMENT"].map(v=>'<option value="'+v+'"'+(x.division===v?" selected":"")+'>'+v+'</option>').join("")+'</select></td><td><input data-field="assigned_pic_name" value="'+esc(x.assigned_pic_name||"")+'"></td><td>'+pill(x.is_active?"ACTIVE":x.role==="PENDING"?"PENDING":"INACTIVE")+'</td><td><div class="table-actions"><button type="button" class="btn small secondary" data-save-employee="'+esc(x.id)+'">Simpan</button><button type="button" class="btn small '+(x.is_active?"secondary":"primary")+'" data-toggle-employee="'+esc(x.id)+'" data-active="'+String(x.is_active)+'">'+(x.is_active?"Nonaktifkan":"Aktifkan")+'</button></div></td></tr>').join("")||'<tr><td colspan="8" class="empty">Tidak ada karyawan yang cocok.</td></tr>';
+ $("employeeMessage").textContent=filtered.length+" dari "+all.length+" karyawan.";
+}
+async function saveEmployee(id){
+ const row=document.querySelector('[data-employee-row="'+CSS.escape(id)+'"]');if(!row)return;
+ const patch={full_name:row.querySelector('[data-field="full_name"]').value.trim(),role:row.querySelector('[data-field="role"]').value,division:row.querySelector('[data-field="division"]').value,assigned_pic_name:row.querySelector('[data-field="assigned_pic_name"]').value.trim()||null};
+ if(!patch.full_name){$("employeeMessage").textContent="Nama karyawan wajib diisi.";return;}
+ const {error}=await sb.from("profiles").update(patch).eq("id",id);
+ if(error){$("employeeMessage").textContent=error.message;return;}
+ $("employeeMessage").textContent="Data karyawan berhasil diperbarui.";await loadEmployees();await loadStaff();
+}
+async function toggleEmployee(id,currentlyActive){
+ const next=!currentlyActive;
+ const {error}=await sb.from("profiles").update({is_active:next}).eq("id",id);
+ if(error){$("employeeMessage").textContent=error.message;return;}
+ $("employeeMessage").textContent=next?"Akun berhasil diaktifkan.":"Akun berhasil dinonaktifkan.";await loadEmployees();await loadStaff();
+}
 async function createEmployee(e){
  e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries());
  $("employeeFormMessage").textContent="Membuat akun…";f.querySelector("button[type=submit],button:not([type])").disabled=true;
