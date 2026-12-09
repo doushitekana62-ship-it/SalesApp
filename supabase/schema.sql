@@ -56,6 +56,7 @@ create table if not exists public.inquiries (
   id uuid primary key default gen_random_uuid(),
   prospect_no text not null unique,
   project_no text unique,
+  loss_no text unique,
   order_type text check (order_type in ('N','R')),
   inquiry_type text not null check (inquiry_type in ('SALES','MAINTENANCE')),
   received_date date not null default current_date,
@@ -274,7 +275,7 @@ begin
   select role into v_role from public.profiles where id=auth.uid() and is_active;
   if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES','MAINTENANCE') then raise exception 'Tidak memiliki izin menutup prospect.'; end if;
   perform set_config('app.change_reason',trim(p_reason),true);
-  update public.inquiries set status='LOSS_ORDER',loss_reason=trim(p_reason),loss_remarks=nullif(trim(p_remarks),'')
+  update public.inquiries set loss_no=private.next_salesapp_number('L'),status='LOSS_ORDER',loss_reason=trim(p_reason),loss_remarks=nullif(trim(p_remarks),'')
   where id=p_id and project_no is null and status not in ('LOSS_ORDER')
   returning * into v_row;
   if v_row.id is null then raise exception 'Prospect tidak ditemukan atau sudah ditutup.'; end if;
