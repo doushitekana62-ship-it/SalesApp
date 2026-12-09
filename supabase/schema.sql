@@ -406,15 +406,15 @@ alter table public.vehicles enable row level security;
 alter table public.vehicle_bookings enable row level security;
 
 drop policy if exists "active employee directory" on public.profiles;
-create policy "active employee directory" on public.profiles for select to authenticated using (is_active or id=auth.uid());
+create policy "active employee directory" on public.profiles for select to authenticated using (is_active or id=(select auth.uid()));
 drop policy if exists "self profile update" on public.profiles;
-create policy "self profile update" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+create policy "self profile update" on public.profiles for update to authenticated using (id=(select auth.uid())) with check (id=(select auth.uid()));
 
 drop policy if exists "inquiry read by assignment" on public.inquiries;
 create policy "inquiry read by assignment" on public.inquiries for select to authenticated using (private.can_access_inquiry(id));
 drop policy if exists "sales maintenance create" on public.inquiries;
 create policy "sales maintenance create" on public.inquiries for insert to authenticated with check (
-  created_by=auth.uid() and exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','SALES','MAINTENANCE'))
+  created_by=(select auth.uid()) and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','SALES','MAINTENANCE'))
 );
 drop policy if exists "assigned inquiry update" on public.inquiries;
 create policy "assigned inquiry update" on public.inquiries for update to authenticated using (private.can_access_inquiry(id)) with check (private.can_access_inquiry(id));
@@ -427,45 +427,45 @@ create policy "history insert via audit" on public.inquiry_history for insert to
 drop policy if exists "file metadata read" on public.inquiry_files;
 create policy "file metadata read" on public.inquiry_files for select to authenticated using (private.can_access_inquiry(inquiry_id));
 drop policy if exists "file metadata create" on public.inquiry_files;
-create policy "file metadata create" on public.inquiry_files for insert to authenticated with check (uploaded_by=auth.uid() and private.can_access_inquiry(inquiry_id));
+create policy "file metadata create" on public.inquiry_files for insert to authenticated with check (uploaded_by=(select auth.uid()) and private.can_access_inquiry(inquiry_id));
 
 drop policy if exists "notifications own read" on public.notifications;
-create policy "notifications own read" on public.notifications for select to authenticated using (recipient_id=auth.uid());
+create policy "notifications own read" on public.notifications for select to authenticated using (recipient_id=(select auth.uid()));
 drop policy if exists "notifications own update" on public.notifications;
-create policy "notifications own update" on public.notifications for update to authenticated using (recipient_id=auth.uid()) with check (recipient_id=auth.uid());
+create policy "notifications own update" on public.notifications for update to authenticated using (recipient_id=(select auth.uid())) with check (recipient_id=(select auth.uid()));
 drop policy if exists "management send notifications" on public.notifications;
-create policy "management send notifications" on public.notifications for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=auth.uid() and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
+create policy "management send notifications" on public.notifications for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
 
 drop policy if exists "visits read scope" on public.customer_visits;
-create policy "visits read scope" on public.customer_visits for select to authenticated using (employee_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
+create policy "visits read scope" on public.customer_visits for select to authenticated using (employee_id=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')));
 drop policy if exists "visits create own" on public.customer_visits;
-create policy "visits create own" on public.customer_visits for insert to authenticated with check (employee_id=auth.uid());
+create policy "visits create own" on public.customer_visits for insert to authenticated with check (employee_id=(select auth.uid()));
 drop policy if exists "visits update own" on public.customer_visits;
-create policy "visits update own" on public.customer_visits for update to authenticated using (employee_id=auth.uid()) with check (employee_id=auth.uid());
+create policy "visits update own" on public.customer_visits for update to authenticated using (employee_id=(select auth.uid())) with check (employee_id=(select auth.uid()));
 
 drop policy if exists "activities read scope" on public.employee_daily_activities;
 create policy "activities read scope" on public.employee_daily_activities for select to authenticated using (true);
 drop policy if exists "activities manage own" on public.employee_daily_activities;
-create policy "activities manage own" on public.employee_daily_activities for insert to authenticated with check (employee_id=(select auth.uid()));
+create policy "activities manage own" on public.employee_daily_activities for insert to authenticated with check (employee_id=(select (select auth.uid())));
 drop policy if exists "activities update own" on public.employee_daily_activities;
-create policy "activities update own" on public.employee_daily_activities for update to authenticated using (employee_id=(select auth.uid())) with check (employee_id=(select auth.uid()));
+create policy "activities update own" on public.employee_daily_activities for update to authenticated using (employee_id=(select (select auth.uid()))) with check (employee_id=(select (select auth.uid())));
 
 drop policy if exists "vehicles read active" on public.vehicles;
 create policy "vehicles read active" on public.vehicles for select to authenticated using (is_active);
 drop policy if exists "vehicle admin manage" on public.vehicles;
 drop policy if exists "vehicle admin insert" on public.vehicles;
-create policy "vehicle admin insert" on public.vehicles for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
+create policy "vehicle admin insert" on public.vehicles for insert to authenticated with check (exists(select 1 from public.profiles p where p.id=(select (select auth.uid())) and p.role='ADMIN'));
 drop policy if exists "vehicle admin update" on public.vehicles;
-create policy "vehicle admin update" on public.vehicles for update to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN')) with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
+create policy "vehicle admin update" on public.vehicles for update to authenticated using (exists(select 1 from public.profiles p where p.id=(select (select auth.uid())) and p.role='ADMIN')) with check (exists(select 1 from public.profiles p where p.id=(select (select auth.uid())) and p.role='ADMIN'));
 drop policy if exists "vehicle admin delete" on public.vehicles;
-create policy "vehicle admin delete" on public.vehicles for delete to authenticated using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
+create policy "vehicle admin delete" on public.vehicles for delete to authenticated using (exists(select 1 from public.profiles p where p.id=(select (select auth.uid())) and p.role='ADMIN'));
 
 drop policy if exists "bookings read all active users" on public.vehicle_bookings;
 create policy "bookings read all active users" on public.vehicle_bookings for select to authenticated using (true);
 drop policy if exists "booking create own" on public.vehicle_bookings;
-create policy "booking create own" on public.vehicle_bookings for insert to authenticated with check (borrower_id=auth.uid());
+create policy "booking create own" on public.vehicle_bookings for insert to authenticated with check (borrower_id=(select auth.uid()));
 drop policy if exists "booking update own or admin" on public.vehicle_bookings;
-create policy "booking update own or admin" on public.vehicle_bookings for update to authenticated using (borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN')) with check (borrower_id=auth.uid() or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='ADMIN'));
+create policy "booking update own or admin" on public.vehicle_bookings for update to authenticated using (borrower_id=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN')) with check (borrower_id=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
 
 grant select (id,full_name,role,division,is_active) on public.profiles to authenticated;
 grant update (full_name) on public.profiles to authenticated;
