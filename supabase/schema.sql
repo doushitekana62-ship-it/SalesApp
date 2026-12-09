@@ -11,6 +11,8 @@ create table if not exists public.profiles (
   email text,
   role text not null default 'PENDING' check (role in ('PENDING','ADMIN','SALES','MAINTENANCE','ENGINEERING','PLANNER','MANAGEMENT','DIRECTOR')),
   division text not null default 'UNASSIGNED',
+  employee_code text,
+  assigned_pic_name text,
   is_active boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -20,8 +22,8 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  insert into public.profiles(id, full_name, email)
-  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)), new.email)
+  insert into public.profiles(id, full_name, email, employee_code)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)), new.email, nullif(trim(new.raw_user_meta_data->>'employee_code'),''))
   on conflict (id) do nothing;
   return new;
 end;
@@ -410,6 +412,18 @@ create policy "active employee directory" on public.profiles for select to authe
 drop policy if exists "self profile update" on public.profiles;
 create policy "self profile update" on public.profiles for update to authenticated using (id=(select auth.uid())) with check (id=(select auth.uid()));
 
+create or replace function private.is_active_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $
+  select exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active=true and p.role='ADMIN');
+$;
+revoke all on function private.is_active_admin() from public, anon;
+grant execute on function private.is_active_admin() to authenticated;
+
+drop policy if exists "admin manage employee directory" on public.profiles;
+create policy "admin manage employee directory" on public.profiles for all to authenticated
+using (private.is_active_admin()) with check (private.is_active_admin());
+
 drop policy if exists "inquiry read by assignment" on public.inquiries;
 create policy "inquiry read by assignment" on public.inquiries for select to authenticated using (private.can_access_inquiry(id));
 drop policy if exists "sales maintenance create" on public.inquiries;
@@ -467,8 +481,10 @@ create policy "booking create own" on public.vehicle_bookings for insert to auth
 drop policy if exists "booking update own or admin" on public.vehicle_bookings;
 create policy "booking update own or admin" on public.vehicle_bookings for update to authenticated using (borrower_id=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN')) with check (borrower_id=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN'));
 
-grant select (id,full_name,role,division,is_active) on public.profiles to authenticated;
-grant update (full_name) on public.profiles to authenticated;
+grant select (id,full_name,email,role,division,is_active,employee_code,assigned_pic_name,created_at,updated_at) on public.profiles to authenticated;
+grant update (full_name,employee_code,assigned_pic_name,role,division,is_active) on public.profiles to authenticated;
+create unique index if not exists profiles_employee_code_unique on public.profiles(employee_code) where employee_code is not null and employee_code <> '';
+create index if not exists profiles_active_directory_idx on public.profiles(is_active,full_name);
 grant select,insert,update on public.inquiries to authenticated;
 grant select on public.inquiry_history to authenticated;
 grant select,insert on public.inquiry_files to authenticated;
