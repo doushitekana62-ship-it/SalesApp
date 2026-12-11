@@ -33,3 +33,7 @@
 @media(max-width:900px){.pie-chart-layout{grid-template-columns:1fr}.pie-legend{width:100%}.pie-visual{width:150px}}
 @media(max-width:740px){.dashboard-chart-grid .panel{min-height:0}.pie-chart-layout{grid-template-columns:minmax(110px,.8fr) minmax(130px,1.2fr)}}
 @media(max-width:480px){.pie-chart-layout{grid-template-columns:1fr}.pie-visual{width:145px}}
+
+.panel-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.panel-heading-row h3{margin:0}
+.btn-small{padding:7px 12px;font-size:12px}
