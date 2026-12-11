@@ -16,23 +16,41 @@ function tr(x){return '<tr data-open="'+x.id+'" title="Klik dua kali untuk membu
 function money(v){return "Rp "+Number(v||0).toLocaleString("id-ID",{maximumFractionDigits:0});}
 function barChart(id,items,isMoney=false){const el=$(id);if(!el)return;const max=Math.max(1,...items.map(x=>Number(x.value)||0));el.innerHTML=items.map(x=>'<div class="chart-row analytics-row"><span>'+esc(x.label)+'</span><div class="chart-track"><div class="chart-fill" style="width:'+Math.max(0,(Number(x.value)||0)/max*100)+'%"></div></div><b class="chart-value">'+(isMoney?money(x.value):Number(x.value||0).toLocaleString("id-ID"))+'</b></div>').join("")||'<div class="empty">Belum ada data.</div>';}
 function aggregate(field,source=rows){const c={};source.forEach(x=>{const k=x[field]||"Belum ditentukan";c[k]=(c[k]||0)+1;});return Object.entries(c).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);}
+function pieChart(id,items){
+ const el=$(id);if(!el)return;
+ const palette=["#4385e8","#ed6a67","#f4bd45","#24a88a","#8b72cf","#59b6d2","#e28b45","#8b98a8","#b5c76a"];
+ const total=items.reduce((s,x)=>s+Number(x.value||0),0);
+ if(!total){el.innerHTML='<div class="empty">Belum ada data untuk kategori ini.</div>';return;}
+ let cursor=0;const slices=items.filter(x=>x.value>0).map((x,i)=>{const from=cursor;cursor+=x.value/total*100;return palette[i%palette.length]+' '+from.toFixed(2)+'% '+cursor.toFixed(2)+'%';});
+ const legend=items.filter(x=>x.value>0).map((x,i)=>'<div class="pie-legend-item"><span class="pie-legend-dot" style="background:'+palette[i%palette.length]+'"></span><span>'+esc(x.label)+'</span><b>'+x.value+' <small>('+((x.value/total)*100).toFixed(1)+'%)</small></b></div>').join('');
+ el.innerHTML='<div class="pie-visual" style="background:conic-gradient('+slices.join(',')+')"><div class="pie-hole"><strong>'+total+'</strong><small>Inquiry</small></div></div><div class="pie-legend">'+legend+'</div>';
+}
+function verticalRankChart(id,labels){
+ const el=$(id);if(!el)return;const total=rows.length||1;
+ el.innerHTML='<div class="vertical-chart-bars">'+labels.map((label,i)=>{const count=rows.filter(x=>x.inquiry_rank===label).length;const pct=count/total*100;return '<div class="vertical-chart-item"><strong>'+pct.toFixed(1)+'%</strong><div class="vertical-chart-track"><div class="vertical-chart-fill" style="height:'+pct+'%"></div></div><b>'+label+'</b><small>'+count+'</small></div>';}).join('')+'</div><div class="vertical-chart-total">Total inquiry: '+rows.length+'</div>';
+}
 function renderDashboardCharts(){
+ const countBy=(field,labels)=>labels.map(([key,label])=>({label,value:rows.filter(x=>(x[field]||"")===key).length}));
  const workTypes=["Melting Furnace","Holding Furnace","HT Furnace","Other Furnace","Dust Collector","Repair Works","Modification/Upgrade","Fuel Efficiency","Others"];
- const workProduct={};rows.forEach(x=>{const label=(x.work_type||"Others")+" · "+(x.project_name||"Product belum diisi");workProduct[label]=(workProduct[label]||0)+1;});barChart("dashboardWorkTypeChart",Object.entries(workProduct).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value).slice(0,15));
- barChart("dashboardInquiryRankChart",["AA","AB","BA","BB"].map(label=>({label,value:rows.filter(x=>x.inquiry_rank===label).length})));
- const released=rows.filter(x=>x.quotation_status==="RELEASED"),po=rows.filter(x=>["NEW_ORDER","REPEAT_ORDER"].includes(x.status)||x.project_status==="GET_ORDER");
- barChart("dashboardQuotationPoChart",[{label:"Quotation released · "+released.length+" inquiry",value:released.reduce((s,x)=>s+Number(x.quotation_release_value||0),0)},{label:"Purchase Order · "+po.length+" project",value:po.reduce((s,x)=>s+Number(x.po_value||x.quotation_release_value||x.estimated_value||0),0)}],true);
- const products={};rows.filter(x=>x.project_no).forEach(x=>{const label=(x.project_name||"Product tidak diketahui")+" · "+(x.project_rank||"No Rank");const p=products[label]||(products[label]={count:0,value:0});p.count++;p.value+=Number(x.po_value||x.quotation_release_value||x.estimated_value||0);});
- const projectRankEl=$("dashboardProjectRankChart");if(projectRankEl)projectRankEl.innerHTML=Object.entries(products).sort((a,b)=>b[1].value-a[1].value).slice(0,15).map(([label,p])=>'<div class="status-amount-row"><div><strong>'+esc(label)+'</strong><small>'+p.count+' project</small></div><b>'+money(p.value)+'</b></div>').join("")||'<div class=empty>Belum ada project rank.</div>';
- barChart("dashboardRequesterChart",["SALES","MAINTENANCE","ENGINEERING","OTHERS"].map(label=>({label,value:rows.filter(x=>x.requester_department===label).length})));
- const statuses=[["UNDER_CUSTOMER_REVIEW","Under Customer Review"],["GET_ORDER","Get Order"],["LOST","Lost"],["PROJECT_CANCELLED","Project Cancelled"],["UNKNOWN_RESPONSE","Unknown Response"]];
- const statusItems=statuses.map(([key,label])=>({label,value:rows.filter(x=>x.project_status===key).reduce((s,x)=>s+Number(x.po_value||x.quotation_release_value||x.estimated_value||0),0),count:rows.filter(x=>x.project_status===key).length}));
- const qStatus=$("dashboardQuotationStatusChart");if(qStatus){const qItems=[["RELEASED","Released"],["NOT_YET_RELEASED","Not Yet Released"]].map(([key,label])=>({label,value:rows.filter(x=>x.quotation_status===key).length}));qStatus.innerHTML=qItems.map(x=>'<div class="chart-row"><span>'+esc(x.label)+'</span><div class="chart-track"><div class="chart-fill" style="width:'+(x.value/Math.max(1,...qItems.map(y=>y.value))*100)+'%"></div></div><b class="chart-value">'+x.value+'</b></div>').join("");}
- const se=$("dashboardProjectStatusChart");if(se)se.innerHTML=statusItems.map(x=>'<div class="status-amount-row"><div><strong>'+esc(x.label)+'</strong><small>'+x.count+' inquiry / project</small></div><b>'+money(x.value)+'</b></div>').join("");
- const costs={};rows.forEach(x=>{const k=x.work_type||"Others";const c=costs[k]||(costs[k]={engineering:0,quotation:0});c.engineering+=Number(x.engineering_cost_estimate||0);c.quotation+=Number(x.quotation_release_value||0);});
- const ce=$("dashboardCostQuoteChart");if(ce)ce.innerHTML=Object.entries(costs).map(([k,v])=>'<div class="cost-compare-row"><strong>'+esc(k)+'</strong><div><span>Engineering estimate</span><b>'+money(v.engineering)+'</b></div><div><span>Sales quotation release</span><b>'+money(v.quotation)+'</b></div></div>').join("")||'<div class="empty">Belum ada data.</div>';
- const totalEng=rows.reduce((s,x)=>s+Number(x.engineering_cost_estimate||0),0),totalQuote=rows.reduce((s,x)=>s+Number(x.quotation_release_value||0),0);
- if($("dashboardCostQuoteTotals"))$("dashboardCostQuoteTotals").innerHTML='<span>Total Engineering: <strong>'+money(totalEng)+'</strong></span><span>Total Quotation: <strong>'+money(totalQuote)+'</strong></span>';
+ pieChart("dashboardWorkTypeChart",workTypes.map(label=>({label,value:rows.filter(x=>x.work_type===label).length})).concat([{label:"Uncategorized",value:rows.filter(x=>!x.work_type).length}]));
+ pieChart("dashboardRequesterChart",countBy("requester_department",[["SALES","Sales department"],["MAINTENANCE","Maintenance department"],["ENGINEERING","Engineering department"],["OTHERS","Others"]]));
+ verticalRankChart("dashboardInquiryRankChart",["AA","AB","BA","BB"]);
+ const planningLabels=[["FINISHED","Finished"],["ON_HOLD","On hold"],["ON_PROGRESS","On progress"],["PENDING_APPROVAL","Pending approval"],["PENDING_REVIEW","Pending review"],["DISCUSSED_WITH_CUSTOMER","Discussed with customer"],["NOT_STARTED","Not started"],["CANCEL","Cancel"]];
+ const planningItems=planningLabels.map(([key,label])=>({label,value:rows.filter(x=>x.planning_status===key).length}));
+ const otherPlanning=rows.filter(x=>x.planning_status&&!planningLabels.some(([key])=>key===x.planning_status)).length;
+ if(otherPlanning)planningItems.push({label:"Other status",value:otherPlanning});
+ planningItems.push({label:"Not categorized",value:rows.filter(x=>!x.planning_status).length});
+ pieChart("dashboardPlanningStatusChart",planningItems);
+ const finished=rows.filter(x=>x.planning_status==="FINISHED").length,released=rows.filter(x=>x.quotation_status==="RELEASED").length;
+ const compare=[{label:"Finished planning",value:finished},{label:"Quotation released",value:released}],max=Math.max(1,...compare.map(x=>x.value));
+ const compareEl=$("dashboardPlanningQuotationChart");if(compareEl)compareEl.innerHTML=compare.map((x,i)=>'<div class="comparison-item"><div><span>'+esc(x.label)+'</span><b>'+x.value+'</b></div><div class="chart-track"><div class="chart-fill '+(i?"comparison-fill-alt":"")+'" style="width:'+(x.value/max*100)+'%"></div></div></div>').join('');
+ const projectLabels=[["UNDER_CUSTOMER_REVIEW","Under customer review"],["GET_ORDER","Get order"],["LOST","Lost"],["PROJECT_CANCELLED","Project canceled"],["UNKNOWN_RESPONSE","Unknown"]];
+ const projectItems=projectLabels.map(([key,label])=>({label,value:rows.filter(x=>x.project_status===key).length}));
+ const otherProject=rows.filter(x=>x.project_status&&!projectLabels.some(([key])=>key===x.project_status)).length;
+ if(otherProject)projectItems.push({label:"Other status",value:otherProject});
+ pieChart("dashboardProjectStatusChart",projectItems);
+ const docs=$("dashboardCustomerDocsChart");
+ if(docs)docs.innerHTML='<div class="empty dashboard-data-note">Data kelengkapan dokumen customer belum tersedia pada kolom yang tersimpan di Supabase. Grafik ini tidak dihitung dari kolom lain agar hasilnya tidak menyesatkan.</div>';
 }
 function renderAll(){
  const active=rows.filter(x=>!["NEW_ORDER","REPEAT_ORDER","LOSS_ORDER"].includes(x.status)),q=rows.filter(x=>x.quotation_status==="RELEASED"),o=rows.filter(x=>["NEW_ORDER","REPEAT_ORDER"].includes(x.status)),l=rows.filter(x=>x.project_status==="LOST"||x.project_status==="PROJECT_CANCELLED"||x.status==="LOSS_ORDER");
