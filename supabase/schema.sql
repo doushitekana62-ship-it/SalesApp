@@ -823,7 +823,8 @@ begin
   if v_row.id is null then raise exception 'Inquiry tidak ditemukan atau akses ditolak.';end if;return v_row;
 end;
 $$;
-\n\n-- Leads and shared company master migration (kept in sync with migrations folder).\n-- Leads Management, shared company master, and inquiry linkage.
+\n\n-- Leads and shared company master migration (kept in sync with migrations folder).
+-- Leads Management, shared company master, and inquiry linkage.
 -- Additive migration: preserves legacy inquiries.customer and all existing rows.
 create schema if not exists private;
 
