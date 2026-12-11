@@ -97,6 +97,34 @@ create table if not exists public.lead_contacts (
 );
 create index if not exists lead_contacts_lead_idx on public.lead_contacts(lead_id);
 
+create table if not exists public.lead_history (
+  id uuid primary key default gen_random_uuid(),
+  lead_id uuid not null references public.leads(id) on delete cascade,
+  actor_id uuid references public.profiles(id),
+  event_type text not null,
+  old_values jsonb,
+  new_values jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.lead_history enable row level security;
+drop policy if exists lead_history_read_scope on public.lead_history;
+create policy lead_history_read_scope on public.lead_history for select to authenticated
+using (private.can_access_lead(lead_id));
+
+create or replace function private.audit_lead_change()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+  insert into public.lead_history(lead_id,actor_id,event_type,old_values,new_values)
+  values(new.id,auth.uid(),case when tg_op='INSERT' then 'CREATED' else 'UPDATED' end,
+    case when tg_op='UPDATE' then to_jsonb(old) else null end,to_jsonb(new));
+  return new;
+end;
+$;
+drop trigger if exists leads_audit_trigger on public.leads;
+create trigger leads_audit_trigger after insert or update on public.leads
+for each row execute function private.audit_lead_change();
+
 create table if not exists public.lead_activities (
   id uuid primary key default gen_random_uuid(),
   lead_id uuid not null references public.leads(id) on delete cascade,
@@ -214,7 +242,7 @@ with check (
 grant select,insert,update on public.companies to authenticated;
 grant select,insert,update on public.leads to authenticated;
 grant select,insert,update,delete on public.lead_contacts to authenticated;
-grant select,insert on public.lead_activities to authenticated;
+grant select on public.lead_history to authenticated;\ngrant select,insert on public.lead_activities to authenticated;
 grant select,insert on public.lead_inquiries to authenticated;
 
 -- Add document classification required by the already-merged quotation upload UI.
