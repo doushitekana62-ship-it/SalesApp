@@ -182,15 +182,28 @@ async function changePassword(e){
  if(!error)e.currentTarget.reset();
 }
 async function loadSalesActivities(){
- const [v,b]=await Promise.all([
-  sb.from("vehicles").select("*").eq("is_active",true).order("plate_number"),
-  sb.from("customer_visits").select("*,employee:profiles!customer_visits_employee_id_fkey(full_name),booking:vehicle_bookings!vehicle_bookings_customer_visit_id_fkey(id,status,start_photo_path,end_photo_path,vehicle:vehicles(plate_number,vehicle_name))").order("visit_date",{ascending:false}).limit(150)
- ]);
- if(v.error||b.error){$("activityVehicleStatus").textContent=v.error?.message||b.error?.message;return;}
- $("activityVehicleSelect").innerHTML='<option value="">— Pilih kendaraan —</option>'+(v.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.plate_number+" · "+x.vehicle_name)+'</option>').join("");
- const booked=(b.data||[]).filter(x=>x.booking).map(x=>x.booking);
- $("activityVehicleStatus").innerHTML=(v.data||[]).map(x=>{const active=booked.find(y=>y.vehicle?.plate_number===x.plate_number&&y.status!=="SELESAI");return '<div class=vehicle-item><div><strong>'+esc(x.plate_number+" · "+x.vehicle_name)+'</strong><small>'+(active?"Dipakai / booking":"Available")+'</small></div><span class=status-pill>'+(active?esc(active.status):"AVAILABLE")+'</span></div>';}).join("")||'<div class=empty>Belum ada kendaraan master.</div>';
- $("activityRows").innerHTML=(b.data||[]).map(x=>{const k=x.booking;const vehicle=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.vehicle?.plate_number||"—";const photos=k?'<label class="photo-action">KM awal<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="start" data-booking="'+k.id+'"></label>'+(k.start_photo_path?'<small>tersimpan</small>':"")+'<label class="photo-action">KM akhir<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="end" data-booking="'+k.id+'"></label>'+(k.end_photo_path?'<small>tersimpan</small>':""):'—';return '<tr><td>'+date(x.visit_date)+'</td><td>'+esc(x.employee?.full_name||"—")+'</td><td>'+esc(x.customer||"—")+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(vehicle)+'</td><td>'+esc(k?.status||"PRIVATE")+'</td><td>'+photos+'</td></tr>';}).join("")||'<tr><td colspan=7 class=empty>Belum ada jadwal.</td></tr>';
+ const refreshButton=$("refreshActivities");
+ if(refreshButton){refreshButton.disabled=true;refreshButton.textContent="Memuat…";}
+ try{
+  const [v,b]=await Promise.all([
+   sb.from("vehicles").select("*").eq("is_active",true).order("plate_number"),
+   sb.from("customer_visits").select("*,employee:profiles!customer_visits_employee_id_fkey(full_name),booking:vehicle_bookings!vehicle_bookings_customer_visit_id_fkey(id,status,start_photo_path,end_photo_path,borrower_id,vehicle:vehicles(plate_number,vehicle_name))").order("visit_date",{ascending:false}).limit(150)
+  ]);
+  if(v.error||b.error){$("activityVehicleStatus").textContent=v.error?.message||b.error?.message;return;}
+  $("activityVehicleSelect").innerHTML='<option value="">— Pilih kendaraan —</option>'+(v.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.plate_number+" · "+x.vehicle_name)+'</option>').join("");
+  const booked=(b.data||[]).filter(x=>x.booking).map(x=>x.booking);
+  $("activityVehicleStatus").innerHTML=(v.data||[]).map(x=>{const active=booked.find(y=>y.vehicle?.plate_number===x.plate_number&&y.status!=="SELESAI");return '<div class=vehicle-item><div><strong>'+esc(x.plate_number+" · "+x.vehicle_name)+'</strong><small>'+(active?"Dipakai / booking":"Available")+'</small></div><span class=status-pill>'+(active?esc(active.status):"AVAILABLE")+'</span></div>';}).join("")||'<div class=empty>Belum ada kendaraan master.</div>';
+  $("activityRows").innerHTML=(b.data||[]).map(x=>{
+   const k=x.booking;
+   const vehicle=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.vehicle?.plate_number||"—";
+   const canUpload=k&&(k.borrower_id===me.id||["ADMIN","MANAGEMENT","DIRECTOR"].includes(me.role));
+   const photos=k?(canUpload?'<label class="photo-action">KM awal<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="start" data-booking="'+k.id+'" '+(k.start_photo_path?'':'')+'></label>'+(k.start_photo_path?'<small>tersimpan</small>':"")+'<label class="photo-action">KM akhir<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="end" data-booking="'+k.id+'"></label>'+(k.end_photo_path?'<small>tersimpan</small>':""):'<small>Foto KM dikelola peminjam / admin.</small>'):'—';
+   const status=x.vehicle_type==="PRIVATE"?"PRIVATE":k?.status||"BOOKING";
+   return '<tr><td>'+date(x.visit_date)+'</td><td>'+esc(x.employee?.full_name||"—")+'</td><td>'+esc(x.customer||"—")+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(vehicle)+'</td><td>'+esc(status)+'</td><td>'+photos+'</td></tr>';
+  }).join("")||'<tr><td colspan=7 class=empty>Belum ada jadwal.</td></tr>';
+ }finally{
+  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="↻ Refresh data";}
+ }
 }
 async function uploadOdometerPhoto(input){const file=input.files?.[0],bookingId=input.dataset.booking,kind=input.dataset.odometer;if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)){msg("Foto odometer harus JPG, PNG, atau WebP.",true);return;}if(file.size>10485760){msg("Foto odometer maksimal 10 MB.",true);return;}const path=bookingId+"/"+kind+"-"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const up=await sb.storage.from("salesapp-vehicle-files").upload(path,file,{upsert:false});if(up.error){msg(up.error.message,true);return;}const {error}=await sb.rpc("update_sales_activity_odometer",{p_booking_id:bookingId,p_start_path:kind==="start"?path:"",p_end_path:kind==="end"?path:""});if(error){msg(error.message,true);return;}msg("Foto KM "+(kind==="start"?"awal":"akhir")+" berhasil disimpan.");await loadSalesActivities();}
 async function loadNotifications(){let {data,error}=await sb.from("notifications").select("*").eq("recipient_id",me.id).order("created_at",{ascending:false});$("notificationList").innerHTML=error?esc(error.message):(data||[]).map(n=>'<article class=notification-item><strong>'+esc(n.title)+'</strong><p>'+esc(n.message)+'</p><small>'+new Date(n.created_at).toLocaleString("id-ID")+"</small></article>").join("")||'<div class=empty>Tidak ada notifikasi.</div>';$("notificationBadge").textContent=(data||[]).filter(x=>!x.read_at).length||"";}
@@ -215,7 +228,7 @@ function bind(){
  document.addEventListener("click",e=>{let b=e.target.closest("[data-action=new-inquiry]");if(b)createForm();let c=e.target.closest("[data-close]");if(c)$(c.dataset.close).close();});
  $("inquiryForm").onsubmit=submitInquiry;$("inquirySearch").oninput=renderInquiries;$("statusFilter").onchange=renderInquiries;$("typeFilter").onchange=renderInquiries;$("managementForm").onsubmit=submitManagement;$("fileUploadForm").onsubmit=upload;
  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===b));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!=="tab-"+b.dataset.tab);});
- $("refreshDashboard").onclick=async()=>{try{await refresh();}catch(e){/* refresh displays its error */}};$("activityVehicleType").onchange=e=>{const company=e.target.value==="COMPANY";$("companyVehicleFields").hidden=!company;$("activityVehicleSelect").required=company;};
+ $("refreshDashboard").onclick=async()=>{try{await refresh();}catch(e){/* refresh displays its error */}};$("refreshActivities").onclick=loadSalesActivities;$("activityVehicleType").onchange=e=>{const company=e.target.value==="COMPANY";$("companyVehicleFields").hidden=!company;$("activityVehicleSelect").required=company;};
  $("activityForm").onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());if(v.vehicle_type==="PRIVATE")v.vehicle_id=null;$("activityMessage").textContent="Menyimpan jadwal…";const {data,error}=await sb.rpc("create_sales_activity",{p_data:v});$("activityMessage").textContent=error?.message||(data?.booking_id?"Jadwal tersimpan dan kendaraan berhasil dibooking.":"Jadwal aktivitas tersimpan.");if(!error){e.currentTarget.reset();e.currentTarget.elements.visit_date.value=todayLocal();$("activityVehicleType").value="COMPANY";$("companyVehicleFields").hidden=false;$("activityVehicleSelect").required=true;await loadSalesActivities();}};
  $("activityRows").addEventListener("change",e=>{if(e.target.matches("[data-odometer]"))uploadOdometerPhoto(e.target);});
  $("exportCsv").onclick=()=>{let csv=[["Prospect","Project","Customer","Product / Project","Requester Department","Kind of Works","Inquiry Rank","Project Rank","Quotation Status","Project Status","Engineering Cost Estimate IDR","Quotation Release Value IDR","PO Value IDR","Deadline","Estimated Value IDR"],...rows.map(x=>[x.prospect_no,x.project_no||"",x.customer,x.project_name,x.requester_department,x.work_type,x.inquiry_rank||"",x.project_rank||"",x.quotation_status,x.project_status,x.engineering_cost_estimate||"",x.quotation_release_value||"",x.po_value||"",x.deadline||"",x.estimated_value||""])].map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");let a=document.createElement("a"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.href=url;a.download="salesapp-report.csv";a.click();URL.revokeObjectURL(url);};
