@@ -45,7 +45,11 @@ returns trigger language plpgsql security definer set search_path=''
 as $$
 declare v_company public.companies;
 begin
-  if new.company_id is not null then
+  if tg_op='UPDATE' and new.customer is distinct from old.customer
+     and new.company_id is not distinct from old.company_id then
+    new.company_id:=null;
+  end if;
+  if new.company_id is not null and (tg_op='INSERT' or new.company_id is distinct from old.company_id) then
     select * into v_company from public.companies where id=new.company_id;
     if v_company.id is null then raise exception 'Perusahaan tidak ditemukan.'; end if;
     new.customer:=v_company.company_name;
