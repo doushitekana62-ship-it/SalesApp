@@ -318,7 +318,8 @@ create table if not exists public.inquiry_files (
   mime_type text not null,
   file_size bigint not null check (file_size <= 10485760),
   uploaded_by uuid not null references public.profiles(id),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  document_type text not null default 'MOM' check (document_type in ('MOM','QUOTATION','OTHER'))
 );
 
 create table if not exists public.notifications (

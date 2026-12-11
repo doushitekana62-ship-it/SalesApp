@@ -37,3 +37,7 @@
 .panel-heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .panel-heading-row h3{margin:0}
 .btn-small{padding:7px 12px;font-size:12px}
+
+.file-upload-section{padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.file-upload-section h3{margin:0 0 8px;font-size:14px}
+.file-type-pill{display:inline-block;border-radius:6px;padding:3px 7px;background:#eef2f8;color:#42516a;font-size:9px;font-weight:700;letter-spacing:.04em;margin-right:8px}
