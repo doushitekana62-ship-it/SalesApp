@@ -17,6 +17,15 @@ create table if not exists public.companies (
 alter table public.companies enable row level security;
 create index if not exists companies_name_search_idx on public.companies using gin (to_tsvector('simple', company_name));
 
+create table if not exists private.inquiry_company_migration_backup (
+  inquiry_id uuid primary key,
+  original_customer text not null,
+  captured_at timestamptz not null default now()
+);
+insert into private.inquiry_company_migration_backup(inquiry_id,original_customer)
+select id,customer from public.inquiries
+on conflict(inquiry_id) do nothing;
+
 insert into public.companies(company_name)
 select min(btrim(customer))
 from public.inquiries
