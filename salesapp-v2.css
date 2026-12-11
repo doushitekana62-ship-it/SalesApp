@@ -41,3 +41,4 @@
 .file-upload-section{padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
 .file-upload-section h3{margin:0 0 8px;font-size:14px}
 .file-type-pill{display:inline-block;border-radius:6px;padding:3px 7px;background:#eef2f8;color:#42516a;font-size:9px;font-weight:700;letter-spacing:.04em;margin-right:8px}
+\n.language-control{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);white-space:nowrap}.language-control select{padding:7px 9px;min-width:90px}#page-leads .toolbar select{min-width:120px}#leadRows tr:hover{background:#f8faff}\n
