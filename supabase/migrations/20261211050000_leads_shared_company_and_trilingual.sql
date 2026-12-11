@@ -246,7 +246,8 @@ with check (
 grant select,insert,update on public.companies to authenticated;
 grant select,insert,update on public.leads to authenticated;
 grant select,insert,update,delete on public.lead_contacts to authenticated;
-grant select on public.lead_history to authenticated;\ngrant select,insert on public.lead_activities to authenticated;
+grant select on public.lead_history to authenticated;
+grant select,insert on public.lead_activities to authenticated;
 grant select,insert on public.lead_inquiries to authenticated;
 
 -- Add document classification required by the already-merged quotation upload UI.
