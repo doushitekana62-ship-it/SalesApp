@@ -6,7 +6,7 @@ let lang=localStorage.getItem(K)||"id";if(!langs.includes(lang))lang="id";
 function translate(){
  document.documentElement.lang=lang;
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
- while(n=walker.nextNode()){const raw=n.nodeValue,trim=raw.trim(),v=words[trim];if(v){const translated=v[langs.indexOf(lang)];if(translated!==trim)n.nodeValue=raw.replace(trim,translated);}}
+ while(n=walker.nextNode()){const raw=n.nodeValue,trim=raw.trim(),v=Object.values(words).find(a=>a.includes(trim));if(v){const translated=v[langs.indexOf(lang)];if(translated!==trim)n.nodeValue=raw.replace(trim,translated);}}
  document.querySelectorAll("[placeholder]").forEach(e=>{const v=words[e.getAttribute("placeholder")];if(v)e.setAttribute("placeholder",v[langs.indexOf(lang)]);});
  const titles={dashboard:["Dashboard","Dashboard","ダッシュボード"],inquiries:["Inquiry Register","Inquiry Register","Inquiry一覧"],leads:["Manajemen Leads","Leads Management","リード管理"],visits:["Jadwal & Kendaraan","Schedule & Vehicle","予定・社用車"],analytics:["Analitik & Laporan","Analytics & Reports","分析・レポート"],notifications:["Notifikasi","Notifications","通知"],users:["Manajemen Pengguna","User Management","ユーザー管理"],account:["Akun Saya","My Account","アカウント"]};
  const p=document.getElementById("pageTitle"),active=document.querySelector("#mainNav .active")?.dataset.page;if(p&&titles[active])p.textContent=titles[active][langs.indexOf(lang)];
