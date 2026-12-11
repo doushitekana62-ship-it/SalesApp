@@ -117,14 +117,14 @@ using (private.can_access_lead(lead_id));
 
 create or replace function private.audit_lead_change()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $audit$
 begin
   insert into public.lead_history(lead_id,actor_id,event_type,old_values,new_values)
   values(new.id,auth.uid(),case when tg_op='INSERT' then 'CREATED' else 'UPDATED' end,
     case when tg_op='UPDATE' then to_jsonb(old) else null end,to_jsonb(new));
   return new;
 end;
-$;
+$audit$;
 drop trigger if exists leads_audit_trigger on public.leads;
 create trigger leads_audit_trigger after insert or update on public.leads
 for each row execute function private.audit_lead_change();
