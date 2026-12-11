@@ -111,11 +111,6 @@ create table if not exists public.lead_history (
   new_values jsonb,
   created_at timestamptz not null default now()
 );
-alter table public.lead_history enable row level security;
-drop policy if exists lead_history_read_scope on public.lead_history;
-create policy lead_history_read_scope on public.lead_history for select to authenticated
-using (private.can_access_lead(lead_id));
-
 create or replace function private.audit_lead_change()
 returns trigger language plpgsql security definer set search_path=''
 as $audit$
@@ -162,6 +157,9 @@ as $$
   );
 $$;
 grant execute on function private.can_access_lead(uuid) to authenticated;
+alter table public.lead_history enable row level security;
+drop policy if exists lead_history_read_scope on public.lead_history;
+create policy lead_history_read_scope on public.lead_history for select to authenticated using (private.can_access_lead(lead_id));
 
 create or replace function private.guard_converted_lead()
 returns trigger language plpgsql set search_path=''
