@@ -34,6 +34,7 @@ group by lower(regexp_replace(btrim(customer), '\s+', ' ', 'g'))
 on conflict (normalized_name) do nothing;
 
 alter table public.inquiries add column if not exists company_id uuid references public.companies(id);
+select set_config('app.change_reason','System migration: link existing Inquiry records to shared company master',true);
 update public.inquiries i
 set company_id=c.id
 from public.companies c
