@@ -3,19 +3,47 @@ const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,
 const api=()=>window.KAIZEN_APP?.getClient?.(),profile=()=>window.KAIZEN_APP?.getProfile?.();
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 async function load(){
- const sb=api(),me=profile();if(!sb||!me||!$("leadRows"))return;
- const year=$("leadYear").value;let q=sb.from("leads").select("id,lead_source,source_name,lead_date,event_date,lead_status,lead_temperature,lead_category,potential_offering,pic_id,created_by,notes,company:companies(company_name),pic:profiles!leads_pic_id_fkey(full_name),contacts:lead_contacts(contact_name,job_title,email,phone_number)").order("lead_date",{ascending:false});
- if(year==="current"){const y=new Date().getFullYear();q=q.gte("lead_date",y+"-01-01").lt("lead_date",(y+1)+"-01-01");}
- if($("leadSource").value)q=q.eq("lead_source",$("leadSource").value);
- if($("leadTemp").value)q=q.eq("lead_temperature",$("leadTemp").value);
- if($("leadState").value)q=q.eq("lead_status",$("leadState").value);
- if($("leadDateFrom")?.value)q=q.gte("lead_date",$("leadDateFrom").value);
- if($("leadDateTo")?.value)q=q.lte("lead_date",$("leadDateTo").value);
- const {data,error}=await q;
- if(error){$("leadMessage").textContent=error.message;return;}
- const term=$("leadSearch").value.trim().toLowerCase(),list=(data||[]).filter(x=>!term||[x.company?.company_name,x.source_name,...(x.contacts||[]).map(c=>c.contact_name)].join(" ").toLowerCase().includes(term));
- $("leadTotal").textContent=list.length;$("leadHot").textContent=list.filter(x=>x.lead_temperature==="HOT").length;$("leadQualified").textContent=list.filter(x=>x.lead_status==="QUALIFIED").length;$("leadConverted").textContent=list.filter(x=>x.lead_status==="CONVERTED").length;
- $("leadRows").innerHTML=list.map(x=>'<tr><td>'+esc(x.company?.company_name||"—")+'</td><td>'+esc((x.contacts||[]).map(c=>c.contact_name).join(", ")||"—")+'</td><td>'+esc(x.lead_source.replaceAll("_"," "))+'</td><td>'+esc(x.lead_temperature.replaceAll("_"," "))+'</td><td>'+esc(x.lead_status.replaceAll("_"," "))+'</td><td>'+esc(x.pic?.full_name||"—")+'</td><td>'+esc(x.lead_date)+'</td><td><button class="table-link" data-lead-detail="'+x.id+'">Detail</button></td></tr>').join("")||'<tr><td colspan="8" class="empty">No leads found.</td></tr>';
+ const sb=api(),me=profile(),tbody=$("leadRows"),message=$("leadMessage");
+ if(!tbody)return;
+ if(!sb||!me){if(message)message.textContent="Menunggu sesi Supabase dan profil pengguna siap. Buka ulang menu Leads.";return;}
+ if(message)message.textContent="Memuat data Leads…";
+ tbody.innerHTML='<tr><td colspan="8" class="empty">Memuat data…</td></tr>';
+ try{
+  const year=$("leadYear")?.value||"current";
+  let q=sb.from("leads").select("id,company_id,lead_source,source_name,lead_date,event_date,lead_status,lead_temperature,lead_category,potential_offering,pic_id,created_by,notes").order("lead_date",{ascending:false,nullsFirst:false});
+  if(year==="current"){const y=new Date().getFullYear();q=q.gte("lead_date",y+"-01-01").lt("lead_date",(y+1)+"-01-01");}
+  if($("leadSource")?.value)q=q.eq("lead_source",$("leadSource").value);
+  if($("leadTemp")?.value)q=q.eq("lead_temperature",$("leadTemp").value);
+  if($("leadState")?.value)q=q.eq("lead_status",$("leadState").value);
+  if($("leadDateFrom")?.value)q=q.gte("lead_date",$("leadDateFrom").value);
+  if($("leadDateTo")?.value)q=q.lte("lead_date",$("leadDateTo").value);
+  const {data:leadData,error}=await q;
+  if(error)throw error;
+  const ids=(leadData||[]).map(x=>x.id),companyIds=[...new Set((leadData||[]).map(x=>x.company_id).filter(Boolean))],picIds=[...new Set((leadData||[]).map(x=>x.pic_id).filter(Boolean))];
+  const [companyResult,contactResult,picResult]=await Promise.all([
+   companyIds.length?sb.from("companies").select("id,company_name").in("id",companyIds):Promise.resolve({data:[],error:null}),
+   ids.length?sb.from("lead_contacts").select("lead_id,contact_name,job_title,email,phone_number").in("lead_id",ids):Promise.resolve({data:[],error:null}),
+   picIds.length?sb.from("profiles").select("id,full_name").in("id",picIds):Promise.resolve({data:[],error:null})
+  ]);
+  if(companyResult.error)throw new Error("Gagal membaca master perusahaan: "+companyResult.error.message);
+  if(contactResult.error)throw new Error("Gagal membaca kontak Lead: "+contactResult.error.message);
+  if(picResult.error)throw new Error("Gagal membaca PIC Lead: "+picResult.error.message);
+  const companies=new Map((companyResult.data||[]).map(x=>[x.id,x.company_name]));
+  const contacts=new Map(),pics=new Map((picResult.data||[]).map(x=>[x.id,x.full_name]));
+  (contactResult.data||[]).forEach(c=>{if(!contacts.has(c.lead_id))contacts.set(c.lead_id,[]);contacts.get(c.lead_id).push(c);});
+  const term=($("leadSearch")?.value||"").trim().toLowerCase();
+  const list=(leadData||[]).filter(x=>!term||[companies.get(x.company_id),...(contacts.get(x.id)||[]).map(c=>c.contact_name)].join(" ").toLowerCase().includes(term));
+  $("leadTotal").textContent=list.length;
+  $("leadHot").textContent=list.filter(x=>x.lead_temperature==="HOT").length;
+  $("leadQualified").textContent=list.filter(x=>x.lead_status==="QUALIFIED").length;
+  $("leadConverted").textContent=list.filter(x=>x.lead_status==="CONVERTED").length;
+  tbody.innerHTML=list.map(x=>'<tr><td>'+esc(companies.get(x.company_id)||"—")+'</td><td>'+esc((contacts.get(x.id)||[]).map(c=>c.contact_name).join(", ")||"—")+'</td><td>'+esc((x.lead_source||"—").replaceAll("_"," "))+'</td><td>'+esc((x.lead_temperature||"—").replaceAll("_"," "))+'</td><td>'+esc((x.lead_status||"—").replaceAll("_"," "))+'</td><td>'+esc(pics.get(x.pic_id)||"—")+'</td><td>'+esc(x.lead_date||"—")+'</td><td><button class="table-link" data-lead-detail="'+x.id+'">Detail</button></td></tr>').join("")||'<tr><td colspan="8" class="empty">Tidak ada Lead yang cocok dengan filter ini.</td></tr>';
+  if(message)message.textContent="Data berhasil dimuat: "+list.length+" Lead.";
+ }catch(error){
+  console.error("[KAIZEN Leads] load failed:",error);
+  if(message)message.textContent="Gagal memuat Leads: "+(error?.message||String(error));
+  tbody.innerHTML='<tr><td colspan="8" class="empty">Data gagal dimuat. Periksa pesan error di atas.</td></tr>';
+ }
 }
 async function addLead(e){
  e.preventDefault();const sb=api(),me=profile(),f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries()),button=f.querySelector('[type=submit]');
