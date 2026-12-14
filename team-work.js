@@ -15,7 +15,7 @@ const workWeek=()=>{const monday=new Date(planWeekStart);monday.setHours(12,0,0,
 let visiblePlans=[];
 const msg=(id,text,bad=false)=>{const el=$(id);if(el){el.textContent=text;el.dataset.state=bad?"error":"ok";}};
 const dateLabel=v=>new Date(v+"T00:00:00").toLocaleDateString("id-ID",{weekday:"short",day:"2-digit",month:"short",year:"numeric"});
-const canPlan=()=>me&&["SALES","MAINTENANCE","ENGINEERING","PLANNER","ADMIN"].includes(me.role);
+const canPlan=()=>me&&me.is_active!==false&&me.role!=="PENDING";
 const localRead=()=>{try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]");}catch{return[];}};
 const localWrite=x=>localStorage.setItem(LOCAL_KEY,JSON.stringify(x));
 function renderPersonal(){
@@ -31,7 +31,7 @@ async function loadPlans(){
  const range=workWeek(),today=localDate(new Date()),dates=[],start=new Date(range.min+"T12:00:00");
  for(let i=0;i<5;i++){const d=new Date(start);d.setDate(start.getDate()+i);dates.push(isoLocal(d));}
  const [staffResult,planResult]=await Promise.all([
-  sb.from("profiles").select("id,full_name,role").eq("is_active",true).in("role",["SALES","MAINTENANCE","ENGINEERING","PLANNER","ADMIN"]).order("full_name"),
+  sb.from("profiles").select("id,full_name,role").eq("is_active",true).order("full_name"),
   sb.from("employee_daily_plans").select("id,employee_id,plan_date,plan_text,updated_at").gte("plan_date",range.min).lte("plan_date",range.max)
  ]);
  if(staffResult.error||planResult.error){msg("dailyPlanMessage",staffResult.error?.message||planResult.error?.message,true);return;}
