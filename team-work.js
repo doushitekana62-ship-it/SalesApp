@@ -58,12 +58,14 @@ async function loadPlans(){
 }
 async function loadTeamReminders(){
  if(!sb||!me)return;
- const {data,error}=await sb.from("team_reminders").select("id,created_by,title,memo,reminder_type,event_at,notify_rule,status,participants:team_reminder_participants(participant:profiles!team_reminder_participants_participant_id_fkey(full_name))").order("event_at",{ascending:true}).limit(100);
+ const {data,error}=await sb.from("team_reminders").select("id,created_by,title,memo,reminder_type,event_at,notify_rule,status,participants:team_reminder_participants(participant_id,participant:profiles!team_reminder_participants_participant_id_fkey(full_name))").order("event_at",{ascending:true}).limit(100);
  if(error){$("teamReminderList").innerHTML='<div class="empty">'+esc(error.message)+'</div>';return;}
  $("teamReminderList").innerHTML=(data||[]).map(x=>{
   const elapsed=new Date(x.event_at).getTime()<Date.now()&&x.status==="SCHEDULED";
   const names=(x.participants||[]).map(p=>p.participant?.full_name).filter(Boolean).join(", ");
-  return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+esc(x.status)+(elapsed?" · Waktu terlewati; menunggu pembaruan status":"")+'</small><small>Peserta: '+esc(names||"—")+'</small></article>';
+  const owner=x.created_by===me.id||["ADMIN","MANAGEMENT","DIRECTOR"].includes(me.role);
+  const actions=owner&&x.status==="SCHEDULED"?'<div class="table-actions"><button class="btn small secondary" data-edit-team="'+x.id+'">Edit</button><button class="btn small secondary" data-team-status="'+x.id+'" data-status="COMPLETED">Complete</button><button class="btn small secondary" data-team-status="'+x.id+'" data-status="CANCELLED">Cancel</button></div>':"";
+  return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+esc(x.status)+(elapsed?" · Waktu terlewati; menunggu scheduler":"")+'</small><small>Peserta: '+esc(names||"—")+'</small>'+actions+'</article>';
  }).join("")||'<div class="empty">Belum ada pengingat tim.</div>';
 }
 async function loadParticipants(){
@@ -99,12 +101,40 @@ function bind(){
   const eventAt=new Date(v.event_at);
   if(Number.isNaN(eventAt.getTime())||eventAt.getTime()<=Date.now()){msg("teamReminderMessage","Pilih waktu pengingat yang masih akan datang.",true);return;}
   msg("teamReminderMessage","Menyimpan pengingat tim…");
-  const {data,error}=await sb.from("team_reminders").insert({created_by:me.id,title:v.title.trim(),memo:v.memo||null,reminder_type:v.reminder_type,event_at:eventAt.toISOString(),notify_rule:v.notify_rule}).select("id").single();
-  if(error){msg("teamReminderMessage",error.message,true);return;}
-  const participants=[...new Set([me.id,...participantIds])].map(participant_id=>({reminder_id:data.id,participant_id}));
+  const payload={title:v.title.trim(),memo:v.memo||null,reminder_type:v.reminder_type,event_at:eventAt.toISOString(),notify_rule:v.notify_rule};
+  const editId=f.dataset.editId;let reminderId=editId;
+  if(editId){
+   const {error}=await sb.from("team_reminders").update(payload).eq("id",editId);
+   if(error){msg("teamReminderMessage",error.message,true);return;}
+   const del=await sb.from("team_reminder_participants").delete().eq("reminder_id",editId);
+   if(del.error){msg("teamReminderMessage","Perubahan tersimpan, peserta belum diperbarui: "+del.error.message,true);return;}
+  }else{
+   const {data,error}=await sb.from("team_reminders").insert({created_by:me.id,...payload}).select("id").single();
+   if(error){msg("teamReminderMessage",error.message,true);return;}
+   reminderId=data.id;
+  }
+  const participants=[...new Set([me.id,...participantIds])].map(participant_id=>({reminder_id:reminderId,participant_id}));
   const p=await sb.from("team_reminder_participants").insert(participants);
-  if(p.error){msg("teamReminderMessage","Pengingat tersimpan, tetapi peserta belum lengkap: "+p.error.message,true);await loadTeamReminders();return;}
-  f.reset();msg("teamReminderMessage","Pengingat tim tersimpan. Pengiriman notifikasi terjadwal belum diaktifkan.");await loadTeamReminders();
+  if(p.error){msg("teamReminderMessage","Pengingat tersimpan, peserta belum lengkap: "+p.error.message,true);await loadTeamReminders();return;}
+  f.reset();delete f.dataset.editId;msg("teamReminderMessage",editId?"Pengingat tim diperbarui.":"Pengingat tim tersimpan.");await loadTeamReminders();
+ });
+ $("teamReminderList")?.addEventListener("click",async e=>{
+  const edit=e.target.closest("[data-edit-team]"),status=e.target.closest("[data-team-status]");
+  if(edit){
+   const {data,error}=await sb.from("team_reminders").select("*,participants:team_reminder_participants(participant_id)").eq("id",edit.dataset.editTeam).single();
+   if(error){msg("teamReminderMessage",error.message,true);return;}
+   const f=$("teamReminderForm"),x=data;f.dataset.editId=x.id;
+   f.elements.title.value=x.title;f.elements.memo.value=x.memo||"";f.elements.reminder_type.value=x.reminder_type;f.elements.notify_rule.value=x.notify_rule;
+   const d=new Date(x.event_at);f.elements.event_at.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+   const selected=new Set((x.participants||[]).map(p=>p.participant_id));
+   [...$("reminderParticipants").options].forEach(o=>o.selected=selected.has(o.value));
+   msg("teamReminderMessage","Mode edit aktif. Simpan untuk memperbarui pengingat.");
+  }
+  if(status){
+   const {error}=await sb.from("team_reminders").update({status:status.dataset.status}).eq("id",status.dataset.teamStatus);
+   if(error){msg("teamReminderMessage",error.message,true);return;}
+   msg("teamReminderMessage","Status pengingat diperbarui.");await loadTeamReminders();
+  }
  });
  $("refreshReminders")?.addEventListener("click",async()=>{renderPersonal();await loadTeamReminders();});
 }
