@@ -208,3 +208,54 @@ revoke all on function public.update_sales_activity(uuid,jsonb) from public, ano
 revoke all on function public.delete_sales_activity(uuid) from public, anon;
 grant execute on function public.update_sales_activity(uuid,jsonb) to authenticated;
 grant execute on function public.delete_sales_activity(uuid) to authenticated;
+
+-- Prevent direct table updates from bypassing the booking lifecycle.
+-- BOOKING rows may only change scheduling fields. Odometer RPCs may advance
+-- BOOKING -> DIPAKAI -> SELESAI by adding the corresponding photo evidence.
+create or replace function private.guard_vehicle_booking_lifecycle()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.status = 'BOOKING' and new.status = 'BOOKING' then
+    if (to_jsonb(new) - array['vehicle_id','start_at','end_at','purpose','notes'])
+       is distinct from
+       (to_jsonb(old) - array['vehicle_id','start_at','end_at','purpose','notes']) then
+      raise exception 'Saat booking masih menunggu, hanya jadwal, kendaraan, dan catatan yang dapat diubah.';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'BOOKING' and new.status = 'DIPAKAI' then
+    if old.start_photo_path is not null
+       or new.start_photo_path is null
+       or new.end_photo_path is distinct from old.end_photo_path
+       or (to_jsonb(new) - array['status','start_photo_path'])
+          is distinct from
+          (to_jsonb(old) - array['status','start_photo_path']) then
+      raise exception 'Status Dipakai hanya dapat diaktifkan melalui unggahan foto KM awal.';
+    end if;
+    return new;
+  end if;
+
+  if old.status = 'DIPAKAI' and new.status = 'SELESAI' then
+    if old.end_photo_path is not null
+       or new.end_photo_path is null
+       or new.start_photo_path is distinct from old.start_photo_path
+       or (to_jsonb(new) - array['status','end_photo_path'])
+          is distinct from
+          (to_jsonb(old) - array['status','end_photo_path']) then
+      raise exception 'Status Selesai hanya dapat diaktifkan melalui unggahan foto KM akhir.';
+    end if;
+    return new;
+  end if;
+
+  raise exception 'Perubahan status booking tidak valid. Urutan status: Booking → Dipakai → Selesai.';
+end;
+$$;
+
+drop trigger if exists vehicle_booking_lifecycle_guard on public.vehicle_bookings;
+create trigger vehicle_booking_lifecycle_guard
+before update on public.vehicle_bookings
+for each row execute function private.guard_vehicle_booking_lifecycle();
