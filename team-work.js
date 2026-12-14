@@ -51,8 +51,8 @@ async function loadPlans(){
  const form=$("dailyPlanForm");
  if(form){form.elements.plan_date.min=range.min;form.elements.plan_date.max=range.max;if(!form.elements.plan_date.value||form.elements.plan_date.value<range.min||form.elements.plan_date.value>range.max)form.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;form.hidden=!canPlan();}
 }
-function clearPlanEdit(){const f=$("dailyPlanForm");if(!f)return;delete f.dataset.editId;f.reset();const range=workWeek();f.elements.plan_date.min=range.min;f.elements.plan_date.max=range.max;const today=localDate(new Date());f.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;$("dailyPlanSubmit").textContent="Simpan rencana";$("cancelDailyPlanEdit").hidden=true;}
-function editPlan(plan){if(!plan||plan.employee_id!==me.id){msg("dailyPlanMessage","Anda hanya dapat mengedit rencana kerja milik akun sendiri.",true);return;}const f=$("dailyPlanForm");f.dataset.editId=plan.id;f.elements.plan_date.value=plan.plan_date;f.elements.plan_text.value=plan.plan_text;$("dailyPlanSubmit").textContent="Simpan perubahan";$("cancelDailyPlanEdit").hidden=false;msg("dailyPlanMessage","Mode edit aktif. Hanya isi rencana kerja yang akan diperbarui.");f.scrollIntoView({behavior:"smooth",block:"center"});}
+function clearPlanEdit(){const f=$("dailyPlanForm");if(!f)return;delete f.dataset.editId;f.reset();f.elements.plan_date.disabled=false;const range=workWeek();f.elements.plan_date.min=range.min;f.elements.plan_date.max=range.max;const today=localDate(new Date());f.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;$("dailyPlanSubmit").textContent="Simpan rencana";$("cancelDailyPlanEdit").hidden=true;}
+function editPlan(plan){if(!plan||plan.employee_id!==me.id){msg("dailyPlanMessage","Anda hanya dapat mengedit rencana kerja milik akun sendiri.",true);return;}const f=$("dailyPlanForm");f.dataset.editId=plan.id;f.elements.plan_date.value=plan.plan_date;f.elements.plan_date.disabled=true;f.elements.plan_text.value=plan.plan_text;$("dailyPlanSubmit").textContent="Simpan perubahan";$("cancelDailyPlanEdit").hidden=false;msg("dailyPlanMessage","Mode edit aktif. Hanya isi rencana kerja yang akan diperbarui.");f.scrollIntoView({behavior:"smooth",block:"center"});}
 async function loadTeamReminders(){
  if(!sb||!me)return;
  const {data,error}=await sb.from("team_reminders").select("id,created_by,title,memo,reminder_type,event_at,notify_rule,status,participants:team_reminder_participants(participant_id,participant:profiles!team_reminder_participants_participant_id_fkey(full_name))").order("event_at",{ascending:true}).limit(100);
@@ -96,9 +96,9 @@ function bind(){
  const planForm=$("dailyPlanForm");
 if(planForm)planForm.onsubmit=async e=>{
  e.preventDefault();if(!canPlan())return;
- const v=Object.fromEntries(new FormData(planForm).entries()),range=workWeek();
- if(v.plan_date<range.min||v.plan_date>range.max){msg("dailyPlanMessage","Tanggal harus berada dalam minggu yang sedang ditampilkan.",true);return;}
- const weekday=new Date(v.plan_date+"T12:00:00").getDay();if(weekday===0||weekday===6){msg("dailyPlanMessage","Rencana kerja hanya dapat dibuat untuk Senin–Jumat.",true);return;}
+ const v=Object.fromEntries(new FormData(planForm).entries()),range=workWeek(),planDate=planForm.elements.plan_date.value;
+ if(planDate<range.min||planDate>range.max){msg("dailyPlanMessage","Tanggal harus berada dalam minggu yang sedang ditampilkan.",true);return;}
+ const weekday=new Date(planDate+"T12:00:00").getDay();if(weekday===0||weekday===6){msg("dailyPlanMessage","Rencana kerja hanya dapat dibuat untuk Senin–Jumat.",true);return;}
  const button=$("dailyPlanSubmit");button.disabled=true;button.textContent="Menyimpan…";
  try{let result;if(planForm.dataset.editId){result=await sb.from("employee_daily_plans").update({plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()}).eq("id",planForm.dataset.editId).eq("employee_id",me.id).select("id").maybeSingle();if(!result.error&&!result.data)throw new Error("Rencana tidak ditemukan atau bukan milik akun Anda.");}else result=await sb.from("employee_daily_plans").upsert({employee_id:me.id,plan_date:v.plan_date,plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()},{onConflict:"employee_id,plan_date"});if(result.error)throw result.error;msg("dailyPlanMessage",planForm.dataset.editId?"Rencana kerja berhasil diperbarui.":"Rencana kerja berhasil disimpan.");clearPlanEdit();await loadPlans();}catch(err){msg("dailyPlanMessage",err.message||"Gagal menyimpan rencana kerja.",true);}finally{button.disabled=false;button.textContent=planForm.dataset.editId?"Simpan perubahan":"Simpan rencana";}
 };
