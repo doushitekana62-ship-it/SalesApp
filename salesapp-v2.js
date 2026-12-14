@@ -67,7 +67,7 @@ function renderAnalytics(){
  const customers={};rows.forEach(x=>{let c=customers[x.customer]||(customers[x.customer]={open:0,order:0,value:0});if(["NEW_ORDER","REPEAT_ORDER"].includes(x.status))c.order++;else if(x.status!=="LOSS_ORDER")c.open++;c.value+=Number(x.estimated_value||0);});
  $("topCustomerRows").innerHTML=Object.entries(customers).sort((a,b)=>b[1].value-a[1].value).slice(0,10).map(([n,v])=>'<tr><td>'+esc(n)+'</td><td>'+v.open+'</td><td>'+v.order+'</td><td>'+money(v.value)+"</td></tr>").join("")||'<tr><td colspan=4 class=empty>Belum ada data.</td></tr>';
 }
-function renderInquiries(){let q=($("inquirySearch").value||"").toLowerCase(),s=$("statusFilter").value,t=$("typeFilter").value;let list=rows.filter(x=>(!s||x.status===s)&&(!t||x.requester_department===t)&&[x.prospect_no,x.project_no,x.customer,x.project_name].some(v=>String(v||"").toLowerCase().includes(q)));$("inquiryRows").innerHTML=list.map(tr).join("")||'<tr><td colspan=9 class=empty>Tidak ada data.</td></tr>';}
+function renderInquiries(){let q=($("inquirySearch").value||"").toLowerCase(),s=$("statusFilter").value,t=$("typeFilter").value;let list=rows.filter(x=>(!s||x.status===s)&&(!t||x.requester_department===t)&&[x.prospect_no,x.project_no,x.lead_reference_id,x.customer,x.project_name].some(v=>String(v||"").toLowerCase().includes(q)));$("inquiryRows").innerHTML=list.map(tr).join("")||'<tr><td colspan=9 class=empty>Tidak ada data.</td></tr>';}
 function renderAccount(){
  const el=$("accountSummary");if(!el||!me)return;
  const items=[
