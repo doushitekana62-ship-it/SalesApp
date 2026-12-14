@@ -222,7 +222,7 @@ async function loadSalesActivities(){
   $("activityRows").innerHTML=currentSalesActivities.map(x=>{
    const k=x.booking,vehicle=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.vehicle?.plate_number||"—";
    const owner=x.employee_id===me.id&&(!k||k.borrower_id===me.id);
-   const canUpload=k&&(owner||me.role==="ADMIN");
+   const canUpload=k&&(owner||["ADMIN","MANAGEMENT","DIRECTOR"].includes(me.role));
    const photos=k?(canUpload?'<div class="odometer-actions"><label class="photo-action">KM awal<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="start" data-booking="'+k.id+'"></label>'+(k.start_photo_path?'<small>tersimpan</small>':"")+'<label class="photo-action">KM akhir<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="end" data-booking="'+k.id+'"></label>'+(k.end_photo_path?'<small>tersimpan</small>':"")+'</div>':'<small>Foto KM dikelola peminjam.</small>'):'—';
    const status=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.status||"BOOKING";
    const editable=owner&&(!k||(k.status==="BOOKING"&&!k.start_photo_path&&!k.end_photo_path&&!k.start_odometer&&!k.end_odometer));
