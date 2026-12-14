@@ -22,7 +22,7 @@ const guides={
 function showGuide(topic){const el=$("guideContent"),g=guides[topic]||guides.dashboard;if(!el)return;el.innerHTML="<h3>"+esc(g[0])+"</h3><p>"+esc(g[1])+"</p><h4>Role &amp; Access</h4><p>"+esc(g[2])+"</p><h4>How to use</h4><ol>"+g[3].map(x=>"<li>"+esc(x)+"</li>").join("")+"</ol>";}
 async function renderCalendar(){
  const el=$("teamCalendar");if(!el||!sb||!me)return;
- const year=calendarDate.getFullYear(),month=calendarDate.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0);
+ const year=calendarDate.getFullYear(),month=calendarDate.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),start=new Date(year,month,1-first.getDay());
  $("calendarMonthLabel").textContent=calendarDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
  const start=new Date(year,month,1-first.getDay()),cells=[];
  const from=dateISO(start),to=dateISO(new Date(start.getFullYear(),start.getMonth(),start.getDate()+41));
