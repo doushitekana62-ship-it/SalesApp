@@ -88,7 +88,8 @@ function checkPersonalReminders(){
  for(const x of items){
   const eventAt=new Date(x.event_at).getTime();
   if(eventAt<=now&&x.status==="SCHEDULED"){x.status="COMPLETED";changed=true;continue;}
-  if(x.status==="SCHEDULED"&&!x.notified&&personalNotifyAt(x).getTime()<=now&&eventAt>now){
+  const prefs=window.KAIZEN_REMINDER_PREFS||{};
+  if(x.status==="SCHEDULED"&&!x.notified&&prefs.browser!==false&&personalNotifyAt(x).getTime()<=now&&eventAt>now){
    if("Notification" in window&&Notification.permission==="granted"){
     try{new Notification(x.title,{body:x.memo||"Pengingat SWIF ASIA"});x.notified=true;changed=true;}catch{}
    }
