@@ -26,7 +26,8 @@ function doPost(e) {
     if (!values.length) return json_({ success: true, total: 0, data: [] });
 
     const headers = values[0].map(function (v) { return String(v || "").trim(); });
-    const required = ["Lead Reference ID", "Visitor Company", "Visitor Name", "Lead Temperature", "Lead Type"];
+    const required = ["Visitor Company", "Visitor Name"];
+    // Lead Reference ID is optional: the Leads tab is the source of truth for all visible columns.
     const missing = required.filter(function (name) { return headers.indexOf(name) < 0; });
     if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
 
@@ -38,8 +39,6 @@ function doPost(e) {
         if (header) item[header] = row[index] || "";
       });
       return item;
-    }).filter(function (item) {
-      return String(item["Lead Reference ID"] || "").trim() !== "";
     });
 
     return json_({ success: true, sheet: "Leads", total: data.length, data: data });
@@ -51,4 +50,18 @@ function doPost(e) {
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Run manually in Apps Script to verify the configured spreadsheet and Leads tab. Read-only. */
+function testLeadsSheet() {
+  const id = PropertiesService.getScriptProperties().getProperty("SPREADSHEET_ID");
+  if (!id) throw new Error("Missing SPREADSHEET_ID Script Property");
+  const ss = SpreadsheetApp.openById(id);
+  const sheet = ss.getSheetByName("Leads");
+  if (!sheet) throw new Error('Sheet "Leads" was not found in: ' + ss.getName());
+  const values = sheet.getDataRange().getDisplayValues();
+  const headers = values.length ? values[0].map(function (v) { return String(v || "").trim(); }) : [];
+  const result = { spreadsheetName: ss.getName(), spreadsheetId: id, sheetName: sheet.getName(), rowCount: Math.max(0, values.length - 1), headers: headers };
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
 }
