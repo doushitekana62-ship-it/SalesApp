@@ -115,6 +115,7 @@ function saveReminderSettings(){
  renderReminderCalendar();
 }
 function bind(){
+ window.addEventListener("kaizen-reminders-updated",()=>{if(!$("page-reminders")?.hidden&&!$("reminderCalendarView")?.hidden)renderReminderCalendar();});
  document.addEventListener("click",e=>{
   const guide=e.target.closest("[data-guide]");if(guide){document.querySelectorAll("[data-guide]").forEach(x=>x.classList.toggle("active",x===guide));showGuide(guide.dataset.guide);}
   const view=e.target.closest("[data-inquiry-view]");if(view){document.querySelectorAll("[data-inquiry-view]").forEach(x=>x.classList.toggle("active",x===view));$("inquiryListView").hidden=view.dataset.inquiryView!=="list";$("inquiryTimelineView").hidden=view.dataset.inquiryView!=="timeline";if(view.dataset.inquiryView==="timeline")renderTimeline();}
