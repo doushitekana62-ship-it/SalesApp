@@ -218,14 +218,16 @@ async function loadSalesActivities(){
   count("vehicleInUseCount",booked.filter(x=>String(x.status||"").toUpperCase()==="DIPAKAI").length);
   count("vehicleCompletedCount",bookingRows.filter(x=>x.visit_date===todayLocal()&&String(x.booking?.status||"").toUpperCase()==="SELESAI").length);
   $("activityVehicleStatus").innerHTML=(v.data||[]).map(x=>{const active=activeBookings.find(y=>y.vehicle?.plate_number===x.plate_number);return '<div class=vehicle-item><div><strong>'+esc(x.plate_number+" · "+x.vehicle_name)+'</strong><small>'+(active?"Sedang "+String(active.status||"booking").toLowerCase():"Tersedia")+'</small></div><span class=status-pill>'+(active?esc(active.status):"AVAILABLE")+'</span></div>';}).join("")||'<div class=empty>Belum ada kendaraan master.</div>';
-  $("activityRows").innerHTML=(b.data||[]).map(x=>{
-   const k=x.booking;
-   const vehicle=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.vehicle?.plate_number||"—";
-   const canUpload=k&&(k.borrower_id===me.id||["ADMIN","MANAGEMENT","DIRECTOR"].includes(me.role));
-   const photos=k?(canUpload?'<label class="photo-action">KM awal<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="start" data-booking="'+k.id+'" '+(k.start_photo_path?'':'')+'></label>'+(k.start_photo_path?'<small>tersimpan</small>':"")+'<label class="photo-action">KM akhir<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="end" data-booking="'+k.id+'"></label>'+(k.end_photo_path?'<small>tersimpan</small>':""):'<small>Foto KM dikelola peminjam / admin.</small>'):'—';
-   const status=x.vehicle_type==="PRIVATE"?"PRIVATE":k?.status||"BOOKING";
-   return '<tr><td>'+date(x.visit_date)+'</td><td>'+esc(x.employee?.full_name||"—")+'</td><td>'+esc(x.customer||"—")+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(vehicle)+'</td><td>'+esc(status)+'</td><td>'+photos+'</td></tr>';
-  }).join("")||'<tr><td colspan=7 class=empty>Belum ada jadwal.</td></tr>';
+  $("activityRows").innerHTML=currentSalesActivities.map(x=>{
+   const k=x.booking,vehicle=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.vehicle?.plate_number||"—";
+   const owner=x.employee_id===me.id&&(!k||k.borrower_id===me.id);
+   const canUpload=k&&(owner||me.role==="ADMIN");
+   const photos=k?(canUpload?'<div class="odometer-actions"><label class="photo-action">KM awal<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="start" data-booking="'+k.id+'"></label>'+(k.start_photo_path?'<small>tersimpan</small>':"")+'<label class="photo-action">KM akhir<input type=file accept="image/jpeg,image/png,image/webp" data-odometer="end" data-booking="'+k.id+'"></label>'+(k.end_photo_path?'<small>tersimpan</small>':"")+'</div>':'<small>Foto KM dikelola peminjam.</small>'):'—';
+   const status=x.vehicle_type==="PRIVATE"?"Mobil pribadi":k?.status||"BOOKING";
+   const editable=owner&&(!k||(k.status==="BOOKING"&&!k.start_photo_path&&!k.end_photo_path&&!k.start_odometer&&!k.end_odometer));
+   const actions=editable?'<div class="vehicle-row-actions"><button type="button" class="table-action-link" data-edit-activity="'+x.id+'">Edit</button><button type="button" class="table-action-link danger" data-delete-activity="'+x.id+'">Hapus</button></div>':'<span class="muted">Terkunci</span>';
+   return '<tr><td>'+date(x.visit_date)+'</td><td>'+esc(x.employee?.full_name||"—")+'</td><td>'+esc(x.customer||"—")+'</td><td>'+esc(x.purpose)+'</td><td>'+esc(vehicle)+'</td><td><span class="vehicle-state-pill '+(k?.status==="DIPAKAI"?"in-use":k?.status==="SELESAI"?"done":"")+'">'+esc(status)+'</span></td><td>'+photos+'</td><td>'+actions+'</td></tr>';
+  }).join("")||'<tr><td colspan=8 class=empty>Belum ada jadwal.</td></tr>';
  }finally{
   if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="↻ Refresh data";}
  }
