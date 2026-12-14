@@ -248,6 +248,7 @@ function bind(){
 
  document.addEventListener("dblclick",e=>{const row=e.target.closest("tr[data-open]");if(row)detail(row.dataset.open);});
  document.addEventListener("click",e=>{const tab=e.target.closest("[data-inquiry-view]");if(tab){inquiryView=tab.dataset.inquiryView;renderInquiries();}});
+ document.addEventListener("click",e=>{const card=e.target.closest(".inquiry-timeline-card[data-open]");if(card)detail(card.dataset.open);});
  document.addEventListener("click",e=>{let b=e.target.closest("[data-action=new-inquiry]");if(b)createForm();let c=e.target.closest("[data-close]");if(c)$(c.dataset.close).close();});
  $("inquiryForm").onsubmit=submitInquiry;$("inquirySearch").oninput=renderInquiries;$("statusFilter").onchange=renderInquiries;$("typeFilter").onchange=renderInquiries;$("inquiryDateFrom").onchange=refresh;$("inquiryDateTo").onchange=refresh;$("managementForm").onsubmit=submitManagement;$("fileUploadForm").onsubmit=upload;$("quotationUploadForm").onsubmit=uploadQuotation;
  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===b));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!=="tab-"+b.dataset.tab);});
