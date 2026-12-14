@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const C=window.SALESAPP_CONFIG||{},$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let sb,me,rows=[],staff=[],current=null,activePage="dashboard";
+let sb,me,rows=[],staff=[],current=null,activePage="dashboard",currentSalesActivities=[];
 // Capture sidebar navigation at document level so it is independent of bind() initialization.
 document.addEventListener("click",e=>{const item=e.target.closest("#mainNav [data-page]");if(!item)return;e.preventDefault();const target=item.dataset.page;if(target)page(target);},true);
 const roles=()=>me?.role||"",manager=()=>["ADMIN","MANAGEMENT","DIRECTOR"].includes(roles());
@@ -207,11 +207,12 @@ async function loadSalesActivities(){
  try{
   const [v,b]=await Promise.all([
    sb.from("vehicles").select("*").eq("is_active",true).order("plate_number"),
-   (()=>{let q=sb.from("customer_visits").select("*,employee:profiles!customer_visits_employee_id_fkey(full_name),booking:vehicle_bookings!vehicle_bookings_customer_visit_id_fkey(id,status,start_photo_path,end_photo_path,borrower_id,vehicle:vehicles(plate_number,vehicle_name))").order("visit_date",{ascending:false}).limit(150);const y=$("visitYearFilter")?.value||"current";if(y==="current"){const n=new Date().getFullYear();q=q.gte("visit_date",n+"-01-01").lte("visit_date",n+"-12-31");}if($("visitDateFrom")?.value)q=q.gte("visit_date",$("visitDateFrom").value);if($("visitDateTo")?.value)q=q.lte("visit_date",$("visitDateTo").value);return q;})()
+   (()=>{let q=sb.from("customer_visits").select("*,employee:profiles!customer_visits_employee_id_fkey(full_name),booking:vehicle_bookings!vehicle_bookings_customer_visit_id_fkey(id,status,start_photo_path,end_photo_path,start_odometer,end_odometer,borrower_id,vehicle_id,vehicle:vehicles(plate_number,vehicle_name))").order("visit_date",{ascending:false}).limit(150);const y=$("visitYearFilter")?.value||"current";if(y==="current"){const n=new Date().getFullYear();q=q.gte("visit_date",n+"-01-01").lte("visit_date",n+"-12-31");}if($("visitDateFrom")?.value)q=q.gte("visit_date",$("visitDateFrom").value);if($("visitDateTo")?.value)q=q.lte("visit_date",$("visitDateTo").value);return q;})()
   ]);
   if(v.error||b.error){$("activityVehicleStatus").textContent=v.error?.message||b.error?.message;return;}
   $("activityVehicleSelect").innerHTML='<option value="">— Pilih kendaraan —</option>'+(v.data||[]).map(x=>'<option value="'+x.id+'">'+esc(x.plate_number+" · "+x.vehicle_name)+'</option>').join("");
-  const bookingRows=(b.data||[]).filter(x=>x.booking),booked=bookingRows.map(x=>x.booking),activeBookings=booked.filter(x=>!["SELESAI","CANCELLED"].includes(String(x.status||"").toUpperCase()));
+  currentSalesActivities=b.data||[];
+  const bookingRows=currentSalesActivities.filter(x=>x.booking),booked=bookingRows.map(x=>x.booking),activeBookings=booked.filter(x=>!["SELESAI","CANCELLED"].includes(String(x.status||"").toUpperCase()));
   const count=(id,value)=>{const el=$(id);if(el)el.textContent=String(value);};
   count("vehicleAvailableCount",Math.max(0,(v.data||[]).length-activeBookings.length));
   count("vehicleBookingCount",booked.filter(x=>String(x.status||"").toUpperCase()==="BOOKING").length);
