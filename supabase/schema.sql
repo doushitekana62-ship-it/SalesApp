@@ -1115,3 +1115,8 @@ using (private.can_access_lead(lead_id) and exists(select 1 from public.leads l 
 with check (private.can_access_lead(lead_id) and exists(select 1 from public.leads l where l.id=lead_id and l.lead_status<>'CONVERTED'));
 create policy lead_contacts_delete_scope on public.lead_contacts for delete to authenticated
 using (private.can_access_lead(lead_id) and exists(select 1 from public.leads l where l.id=lead_id and l.lead_status<>'CONVERTED'));
+
+
+-- Allow authenticated users to resolve Lead PIC display names only.
+-- Row visibility remains restricted by the existing profiles RLS policies.
+grant select (id, full_name) on table public.profiles to authenticated;
