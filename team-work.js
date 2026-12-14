@@ -9,17 +9,13 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const LOCAL_KEY="ipm-personal-reminders-v1";
 let sb=null,me=null,ready=false;
 const localDate=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10);};
-const workWeek=()=>{
- const now=new Date(), day=now.getDay();
- const monday=new Date(now);monday.setHours(0,0,0,0);
- if(day===0||day===6)monday.setDate(monday.getDate()+(day===6?2:1));
- else monday.setDate(monday.getDate()-(day-1));
- const friday=new Date(monday);friday.setDate(friday.getDate()+4);
- return {min:localDate(monday),max:localDate(friday)};
-};
+let planWeekStart=(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;})();
+const isoLocal=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+const workWeek=()=>{const monday=new Date(planWeekStart);monday.setHours(12,0,0,0);const friday=new Date(monday);friday.setDate(monday.getDate()+4);return {min:isoLocal(monday),max:isoLocal(friday)};};
+let visiblePlans=[];
 const msg=(id,text,bad=false)=>{const el=$(id);if(el){el.textContent=text;el.dataset.state=bad?"error":"ok";}};
 const dateLabel=v=>new Date(v+"T00:00:00").toLocaleDateString("id-ID",{weekday:"short",day:"2-digit",month:"short",year:"numeric"});
-const canPlan=()=>me&&["SALES","MAINTENANCE","ENGINEERING","PLANNER","ADMIN"].includes(me.role);
+const canPlan=()=>me&&me.is_active!==false&&me.role!=="PENDING";
 const localRead=()=>{try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]");}catch{return[];}};
 const localWrite=x=>localStorage.setItem(LOCAL_KEY,JSON.stringify(x));
 function renderPersonal(){
@@ -32,31 +28,31 @@ function renderPersonal(){
 }
 async function loadPlans(){
  if(!sb||!me)return;
- const range=workWeek(),today=localDate(new Date());
+ const range=workWeek(),today=localDate(new Date()),dates=[],start=new Date(range.min+"T12:00:00");
+ for(let i=0;i<5;i++){const d=new Date(start);d.setDate(start.getDate()+i);dates.push(isoLocal(d));}
  const [staffResult,planResult]=await Promise.all([
-  sb.from("profiles").select("id,full_name,role").eq("is_active",true).in("role",["SALES","MAINTENANCE","ENGINEERING","PLANNER","ADMIN"]).order("full_name"),
+  sb.from("profiles").select("id,full_name,role").eq("is_active",true).order("full_name"),
   sb.from("employee_daily_plans").select("id,employee_id,plan_date,plan_text,updated_at").gte("plan_date",range.min).lte("plan_date",range.max)
  ]);
  if(staffResult.error||planResult.error){msg("dailyPlanMessage",staffResult.error?.message||planResult.error?.message,true);return;}
- const staff=staffResult.data||[],plans=planResult.data||[],dates=[];
- const start=new Date(range.min+"T00:00:00");
- for(let i=0;i<5;i++){const d=new Date(start);d.setDate(start.getDate()+i);dates.push(localDate(d));}
- const rows=[];
- for(const date of dates){
-  for(const employee of staff){
+ const staff=staffResult.data||[],plans=planResult.data||[];visiblePlans=plans;
+ const monday=new Date(range.min+"T12:00:00"),friday=new Date(range.max+"T12:00:00");
+ $("planWeekLabel").textContent=monday.toLocaleDateString("id-ID",{day:"numeric",month:"short"})+" – "+friday.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+ $("dailyPlanHead").innerHTML='<tr><th class="weekly-member-head">Member</th>'+dates.map((d,i)=>'<th><span>'+["Sen","Sel","Rab","Kam","Jum"][i]+'</span><strong>'+new Date(d+"T12:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"short"})+'</strong></th>').join("")+'</tr>';
+ $("dailyPlanRows").innerHTML=staff.map(employee=>{
+  const own=employee.id===me.id;
+  const cells=dates.map(date=>{
    const plan=plans.find(x=>x.employee_id===employee.id&&x.plan_date===date);
-   const status=!plan?"No Plan":date===today?"Working":date>today?"Planned":"Recorded";
-   rows.push('<tr><td>'+dateLabel(date)+'</td><td>'+esc(employee.full_name)+'</td><td>'+esc(plan?.plan_text||"—")+'</td><td>'+status+'</td></tr>');
-  }
- }
- $("dailyPlanRows").innerHTML=rows.join("")||'<tr><td colspan="4" class="empty">Belum ada karyawan aktif.</td></tr>';
+   if(plan)return '<td><div class="weekly-plan-cell"><p>'+esc(plan.plan_text)+'</p>'+(own?'<button type="button" class="plan-edit-button" data-edit-plan="'+plan.id+'">Edit</button>':'')+'</div></td>';
+   return '<td>'+(own?'<button type="button" class="plan-add-button" data-new-plan-date="'+date+'">＋ Tambah</button>':'<span class="plan-empty">—</span>')+'</td>';
+  }).join("");
+  return '<tr class="'+(own?"own-plan-row":"")+'"><th><strong>'+esc(employee.full_name)+'</strong><small>'+esc(employee.role)+'</small>'+(own?'<em>Anda</em>':"")+'</th>'+cells+'</tr>';
+ }).join("")||'<tr><td colspan="6" class="empty">Belum ada karyawan aktif.</td></tr>';
  const form=$("dailyPlanForm");
- if(form){
-  form.elements.plan_date.min=range.min;form.elements.plan_date.max=range.max;
-  if(!form.elements.plan_date.value)form.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;
-  form.hidden=!canPlan();
- }
+ if(form){form.elements.plan_date.min=range.min;form.elements.plan_date.max=range.max;if(!form.elements.plan_date.value||form.elements.plan_date.value<range.min||form.elements.plan_date.value>range.max)form.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;form.hidden=!canPlan();}
 }
+function clearPlanEdit(){const f=$("dailyPlanForm");if(!f)return;delete f.dataset.editId;f.reset();f.elements.plan_date.disabled=false;const range=workWeek();f.elements.plan_date.min=range.min;f.elements.plan_date.max=range.max;const today=localDate(new Date());f.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;$("dailyPlanSubmit").textContent="Simpan rencana";$("cancelDailyPlanEdit").hidden=true;}
+function editPlan(plan){if(!plan||plan.employee_id!==me.id){msg("dailyPlanMessage","Anda hanya dapat mengedit rencana kerja milik akun sendiri.",true);return;}const f=$("dailyPlanForm");f.dataset.editId=plan.id;f.elements.plan_date.value=plan.plan_date;f.elements.plan_date.disabled=true;f.elements.plan_text.value=plan.plan_text;$("dailyPlanSubmit").textContent="Simpan perubahan";$("cancelDailyPlanEdit").hidden=false;msg("dailyPlanMessage","Mode edit aktif. Hanya isi rencana kerja yang akan diperbarui.");f.scrollIntoView({behavior:"smooth",block:"center"});}
 async function loadTeamReminders(){
  if(!sb||!me)return;
  const {data,error}=await sb.from("team_reminders").select("id,created_by,title,memo,reminder_type,event_at,notify_rule,status,participants:team_reminder_participants(participant_id,participant:profiles!team_reminder_participants_participant_id_fkey(full_name))").order("event_at",{ascending:true}).limit(100);
@@ -70,12 +66,9 @@ async function loadTeamReminders(){
  }).join("")||'<div class="empty">Belum ada pengingat tim.</div>';
   window.dispatchEvent(new Event("kaizen-reminders-updated"));
 }
-async function loadParticipants(){
- if(!sb)return;
- const {data,error}=await sb.from("profiles").select("id,full_name,role").eq("is_active",true).order("full_name");
- if(error){msg("teamReminderMessage",error.message,true);return;}
- $("reminderParticipants").innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name)+' · '+esc(p.role)+'</option>').join("");
-}
+async function loadParticipants(){if(!sb||!me)return;const {data,error}=await sb.from("profiles").select("id,full_name,role").eq("is_active",true).order("full_name");if(error){msg("teamReminderMessage",error.message,true);return;}$("reminderParticipantOptions").innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>'<label class="participant-option" data-participant-search="'+esc((p.full_name+" "+p.role).toLowerCase())+'"><input type="checkbox" name="reminderParticipant" value="'+esc(p.id)+'"><span><strong>'+esc(p.full_name)+'</strong><small>'+esc(p.role)+'</small></span></label>').join("")||'<span class="muted">Tidak ada member lain yang aktif.</span>';renderParticipantTags();}
+function renderParticipantTags(){const checked=[...document.querySelectorAll('input[name="reminderParticipant"]:checked')];$("reminderParticipantTags").innerHTML=checked.map(x=>'<span class="participant-tag">'+esc(x.parentElement.querySelector("strong")?.textContent||"Member")+'<button type="button" data-remove-participant="'+esc(x.value)+'" aria-label="Hapus peserta">×</button></span>').join("")||'<span class="muted">Belum ada peserta dipilih.</span>';}
+function setReminderParticipants(ids){const selected=new Set(ids||[]);document.querySelectorAll('input[name="reminderParticipant"]').forEach(x=>x.checked=selected.has(x.value));renderParticipantTags();}
 function personalNotifyAt(x){
  const eventAt=new Date(x.event_at),rule=x.notify_rule||"MORNING";
  if(rule==="AT_TIME")return eventAt;
@@ -101,18 +94,21 @@ function checkPersonalReminders(){
 }
 function bind(){
  const planForm=$("dailyPlanForm");
- if(planForm)planForm.onsubmit=async e=>{
-  e.preventDefault();if(!canPlan())return;
-  const v=Object.fromEntries(new FormData(planForm).entries()),range=workWeek();
-  if(v.plan_date<range.min||v.plan_date>range.max){msg("dailyPlanMessage","Tanggal harus berada dalam minggu kerja Senin–Jumat yang tersedia.",true);return;}
-  const weekday=new Date(v.plan_date+"T00:00:00").getDay();
-  if(weekday===0||weekday===6){msg("dailyPlanMessage","Rencana kerja hanya dapat dibuat untuk Senin–Jumat.",true);return;}
-  const {error}=await sb.from("employee_daily_plans").upsert({employee_id:me.id,plan_date:v.plan_date,plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()},{onConflict:"employee_id,plan_date"});
-  if(error){msg("dailyPlanMessage",error.message,true);return;}
-  msg("dailyPlanMessage","Rencana kerja berhasil disimpan.");planForm.elements.plan_text.value="";await loadPlans();
- };
- $("refreshDailyPlans")?.addEventListener("click",loadPlans);
- $("personalReminderForm")?.addEventListener("submit",async e=>{
+if(planForm)planForm.onsubmit=async e=>{
+ e.preventDefault();if(!canPlan())return;
+ const v=Object.fromEntries(new FormData(planForm).entries()),range=workWeek(),planDate=planForm.elements.plan_date.value;
+ if(planDate<range.min||planDate>range.max){msg("dailyPlanMessage","Tanggal harus berada dalam minggu yang sedang ditampilkan.",true);return;}
+ const weekday=new Date(planDate+"T12:00:00").getDay();if(weekday===0||weekday===6){msg("dailyPlanMessage","Rencana kerja hanya dapat dibuat untuk Senin–Jumat.",true);return;}
+ const button=$("dailyPlanSubmit");button.disabled=true;button.textContent="Menyimpan…";
+ try{let result;if(planForm.dataset.editId){result=await sb.from("employee_daily_plans").update({plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()}).eq("id",planForm.dataset.editId).eq("employee_id",me.id).select("id").maybeSingle();if(!result.error&&!result.data)throw new Error("Rencana tidak ditemukan atau bukan milik akun Anda.");}else result=await sb.from("employee_daily_plans").upsert({employee_id:me.id,plan_date:v.plan_date,plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()},{onConflict:"employee_id,plan_date"});if(result.error)throw result.error;msg("dailyPlanMessage",planForm.dataset.editId?"Rencana kerja berhasil diperbarui.":"Rencana kerja berhasil disimpan.");clearPlanEdit();await loadPlans();}catch(err){msg("dailyPlanMessage",err.message||"Gagal menyimpan rencana kerja.",true);}finally{button.disabled=false;button.textContent=planForm.dataset.editId?"Simpan perubahan":"Simpan rencana";}
+};
+$("dailyPlanRows")?.addEventListener("click",e=>{const edit=e.target.closest("[data-edit-plan]"),add=e.target.closest("[data-new-plan-date]");if(edit)editPlan(visiblePlans.find(x=>x.id===edit.dataset.editPlan));if(add){clearPlanEdit();planForm.elements.plan_date.value=add.dataset.newPlanDate;planForm.elements.plan_text.focus();}});
+$("cancelDailyPlanEdit")?.addEventListener("click",()=>{clearPlanEdit();msg("dailyPlanMessage","Mode edit dibatalkan.");});
+$("refreshDailyPlans")?.addEventListener("click",loadPlans);
+$("planWeekPrev")?.addEventListener("click",()=>{planWeekStart.setDate(planWeekStart.getDate()-7);clearPlanEdit();loadPlans();});
+$("planWeekNext")?.addEventListener("click",()=>{planWeekStart.setDate(planWeekStart.getDate()+7);clearPlanEdit();loadPlans();});
+$("planWeekCurrent")?.addEventListener("click",()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));planWeekStart=d;clearPlanEdit();loadPlans();});
+$("personalReminderForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());
   const items=localRead();items.push({id:crypto.randomUUID(),...v,created_at:new Date().toISOString(),status:"SCHEDULED",notified:false});localWrite(items);if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission();e.currentTarget.reset();msg("personalReminderMessage","Pengingat tersimpan di browser ini. Notifikasi hanya berjalan saat browser/aplikasi aktif.");renderPersonal();checkPersonalReminders();
  });
@@ -122,7 +118,7 @@ function bind(){
  });
  $("teamReminderForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries());
-  const participantIds=[...$("reminderParticipants").selectedOptions].map(o=>o.value);
+  const participantIds=[...document.querySelectorAll('input[name="reminderParticipant"]:checked')].map(o=>o.value);
   const eventAt=new Date(v.event_at);
   if(Number.isNaN(eventAt.getTime())||eventAt.getTime()<=Date.now()){msg("teamReminderMessage","Pilih waktu pengingat yang masih akan datang.",true);return;}
   msg("teamReminderMessage","Menyimpan pengingat tim…");
@@ -149,9 +145,12 @@ function bind(){
    const p=await sb.from("team_reminder_participants").insert(added.map(participant_id=>({reminder_id:reminderId,participant_id})));
    if(p.error){msg("teamReminderMessage","Pengingat tersimpan, peserta belum lengkap: "+p.error.message,true);await loadTeamReminders();return;}
   }
-  f.reset();delete f.dataset.editId;msg("teamReminderMessage",editId?"Pengingat tim diperbarui.":"Pengingat tim tersimpan.");await loadTeamReminders();
+  f.reset();delete f.dataset.editId;setReminderParticipants([]);$("reminderParticipantSearch").value="";msg("teamReminderMessage",editId?"Pengingat tim diperbarui.":"Pengingat tim tersimpan.");await loadTeamReminders();
  });
- $("teamReminderList")?.addEventListener("click",async e=>{
+ $("reminderParticipantSearch")?.addEventListener("input",e=>{const term=e.target.value.trim().toLowerCase();document.querySelectorAll("[data-participant-search]").forEach(x=>x.hidden=!x.dataset.participantSearch.includes(term));});
+$("reminderParticipantOptions")?.addEventListener("change",renderParticipantTags);
+$("reminderParticipantTags")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-participant]");if(!b)return;const box=[...document.querySelectorAll('input[name="reminderParticipant"]')].find(x=>x.value===b.dataset.removeParticipant);if(box)box.checked=false;renderParticipantTags();});
+$("teamReminderList")?.addEventListener("click",async e=>{
   const edit=e.target.closest("[data-edit-team]"),status=e.target.closest("[data-team-status]");
   if(edit){
    const {data,error}=await sb.from("team_reminders").select("*,participants:team_reminder_participants(participant_id)").eq("id",edit.dataset.editTeam).single();
@@ -159,8 +158,7 @@ function bind(){
    const f=$("teamReminderForm"),x=data;f.dataset.editId=x.id;
    f.elements.title.value=x.title;f.elements.memo.value=x.memo||"";f.elements.reminder_type.value=x.reminder_type;f.elements.notify_rule.value=x.notify_rule;
    const d=new Date(x.event_at);f.elements.event_at.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
-   const selected=new Set((x.participants||[]).map(p=>p.participant_id));
-   [...$("reminderParticipants").options].forEach(o=>o.selected=selected.has(o.value));
+   setReminderParticipants((x.participants||[]).map(p=>p.participant_id));
    msg("teamReminderMessage","Mode edit aktif. Simpan untuk memperbarui pengingat.");
   }
   if(status){
