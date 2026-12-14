@@ -25,8 +25,8 @@ const localWrite=x=>localStorage.setItem(LOCAL_KEY,JSON.stringify(x));
 function renderPersonal(){
  const rows=localRead().sort((a,b)=>a.event_at.localeCompare(b.event_at));
  $("personalReminderList").innerHTML=rows.map(x=>{
-  const passed=new Date(x.event_at).getTime()<Date.now();
-  return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+(passed?"Elapsed":"Scheduled")+'</small><button class="btn small secondary" data-delete-personal="'+esc(x.id)+'">Hapus</button></article>';
+  const status=x.status||(new Date(x.event_at).getTime()<Date.now()?"COMPLETED":"SCHEDULED");
+  return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+esc(status)+'</small><button class="btn small secondary" data-delete-personal="'+esc(x.id)+'">Hapus</button></article>';
  }).join("")||'<div class="empty">Belum ada pengingat pribadi di browser ini.</div>';
 }
 async function loadPlans(){
@@ -74,6 +74,28 @@ async function loadParticipants(){
  if(error){msg("teamReminderMessage",error.message,true);return;}
  $("reminderParticipants").innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.full_name)+' · '+esc(p.role)+'</option>').join("");
 }
+function personalNotifyAt(x){
+ const eventAt=new Date(x.event_at),rule=x.notify_rule||"MORNING";
+ if(rule==="AT_TIME")return eventAt;
+ if(rule==="15_MIN")return new Date(eventAt.getTime()-15*60000);
+ if(rule==="30_MIN")return new Date(eventAt.getTime()-30*60000);
+ if(rule==="1_HOUR")return new Date(eventAt.getTime()-60*60000);
+ if(rule==="1_DAY")return new Date(eventAt.getTime()-24*60*60000);
+ const morning=new Date(eventAt);morning.setHours(8,0,0,0);return morning;
+}
+function checkPersonalReminders(){
+ const now=Date.now(),items=localRead();let changed=false;
+ for(const x of items){
+  const eventAt=new Date(x.event_at).getTime();
+  if(eventAt<=now&&x.status==="SCHEDULED"){x.status="COMPLETED";changed=true;continue;}
+  if(x.status==="SCHEDULED"&&!x.notified&&personalNotifyAt(x).getTime()<=now&&eventAt>now){
+   if("Notification" in window&&Notification.permission==="granted"){
+    try{new Notification(x.title,{body:x.memo||"Pengingat SWIF ASIA"});x.notified=true;changed=true;}catch{}
+   }
+  }
+ }
+ if(changed){localWrite(items);renderPersonal();}
+}
 function bind(){
  const planForm=$("dailyPlanForm");
  if(planForm)planForm.onsubmit=async e=>{
@@ -89,7 +111,7 @@ function bind(){
  $("refreshDailyPlans")?.addEventListener("click",loadPlans);
  $("personalReminderForm")?.addEventListener("submit",e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());
-  const items=localRead();items.push({id:crypto.randomUUID(),...v,created_at:new Date().toISOString()});localWrite(items);e.currentTarget.reset();msg("personalReminderMessage","Pengingat tersimpan di browser ini.");renderPersonal();
+  const items=localRead();items.push({id:crypto.randomUUID(),...v,created_at:new Date().toISOString(),status:"SCHEDULED",notified:false});localWrite(items);if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission();e.currentTarget.reset();msg("personalReminderMessage","Pengingat tersimpan di browser ini. Notifikasi hanya berjalan saat browser/aplikasi aktif.");renderPersonal();checkPersonalReminders();
  });
  $("personalReminderList")?.addEventListener("click",e=>{
   const b=e.target.closest("[data-delete-personal]");if(!b)return;
@@ -142,7 +164,7 @@ function init(){
  if(ready)return;
  const app=window.KAIZEN_APP;sb=app?.getClient?.();me=app?.getProfile?.();
  if(!sb||!me)return;
- ready=true;bind();renderPersonal();loadParticipants();loadPlans();loadTeamReminders();
+ ready=true;bind();renderPersonal();checkPersonalReminders();window.setInterval(checkPersonalReminders,30000);loadParticipants();loadPlans();loadTeamReminders();
  document.addEventListener("click",e=>{
   const nav=e.target.closest('#mainNav [data-page]');
   if(nav?.dataset.page==="visits")loadPlans();
