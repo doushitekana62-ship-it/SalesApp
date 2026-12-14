@@ -107,20 +107,25 @@ drop policy if exists team_reminder_participants_read_scope on public.team_remin
 create policy team_reminder_participants_read_scope on public.team_reminder_participants
 for select to authenticated using (private.can_access_team_reminder(reminder_id));
 drop policy if exists team_reminder_participants_manage_creator on public.team_reminder_participants;
-create policy team_reminder_participants_manage_creator on public.team_reminder_participants
-for all to authenticated using (
+create policy team_reminder_participants_insert_creator on public.team_reminder_participants
+for insert to authenticated with check (
   exists(select 1 from public.team_reminders r where r.id=reminder_id
-    and (r.created_by=(select auth.uid()) or exists(
-      select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active
-        and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')
-    )))
+    and (r.created_by=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR'))))
+  and exists(select 1 from public.profiles p where p.id=participant_id and p.is_active)
+);
+create policy team_reminder_participants_update_creator on public.team_reminder_participants
+for update to authenticated using (
+  exists(select 1 from public.team_reminders r where r.id=reminder_id
+    and (r.created_by=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR'))))
 ) with check (
   exists(select 1 from public.team_reminders r where r.id=reminder_id
-    and (r.created_by=(select auth.uid()) or exists(
-      select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active
-        and p.role in ('ADMIN','MANAGEMENT','DIRECTOR')
-    )))
+    and (r.created_by=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR'))))
   and exists(select 1 from public.profiles p where p.id=participant_id and p.is_active)
+);
+create policy team_reminder_participants_delete_creator on public.team_reminder_participants
+for delete to authenticated using (
+  exists(select 1 from public.team_reminders r where r.id=reminder_id
+    and (r.created_by=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.role in ('ADMIN','MANAGEMENT','DIRECTOR'))))
 );
 grant select,insert,update on public.team_reminders to authenticated;
 grant select,insert,update,delete on public.team_reminder_participants to authenticated;
