@@ -31,14 +31,24 @@ function renderPersonal(){
 }
 async function loadPlans(){
  if(!sb||!me)return;
- const range=workWeek();
- const {data,error}=await sb.from("employee_daily_plans").select("id,employee_id,plan_date,plan_text,updated_at,employee:profiles!employee_daily_plans_employee_id_fkey(full_name,role)").gte("plan_date",range.min).lte("plan_date",range.max).order("plan_date").order("updated_at",{ascending:false});
- if(error){msg("dailyPlanMessage",error.message,true);return;}
- const today=localDate(new Date());
- $("dailyPlanRows").innerHTML=(data||[]).map(x=>{
-  const status=x.plan_date===today?"Working":"Planned";
-  return '<tr><td>'+dateLabel(x.plan_date)+'</td><td>'+esc(x.employee?.full_name||"—")+'</td><td>'+esc(x.plan_text)+'</td><td>'+status+'</td></tr>';
- }).join("")||'<tr><td colspan="4" class="empty">Belum ada rencana kerja untuk minggu ini.</td></tr>';
+ const range=workWeek(),today=localDate(new Date());
+ const [staffResult,planResult]=await Promise.all([
+  sb.from("profiles").select("id,full_name,role").eq("is_active",true).in("role",["SALES","MAINTENANCE","ENGINEERING","PLANNER","ADMIN"]).order("full_name"),
+  sb.from("employee_daily_plans").select("id,employee_id,plan_date,plan_text,updated_at").gte("plan_date",range.min).lte("plan_date",range.max)
+ ]);
+ if(staffResult.error||planResult.error){msg("dailyPlanMessage",staffResult.error?.message||planResult.error?.message,true);return;}
+ const staff=staffResult.data||[],plans=planResult.data||[],dates=[];
+ const start=new Date(range.min+"T00:00:00");
+ for(let i=0;i<5;i++){const d=new Date(start);d.setDate(start.getDate()+i);dates.push(localDate(d));}
+ const rows=[];
+ for(const date of dates){
+  for(const employee of staff){
+   const plan=plans.find(x=>x.employee_id===employee.id&&x.plan_date===date);
+   const status=!plan?"No Plan":date===today?"Working":date>today?"Planned":"Recorded";
+   rows.push('<tr><td>'+dateLabel(date)+'</td><td>'+esc(employee.full_name)+'</td><td>'+esc(plan?.plan_text||"—")+'</td><td>'+status+'</td></tr>');
+  }
+ }
+ $("dailyPlanRows").innerHTML=rows.join("")||'<tr><td colspan="4" class="empty">Belum ada karyawan aktif.</td></tr>';
  const form=$("dailyPlanForm");
  if(form){
   form.elements.plan_date.min=range.min;form.elements.plan_date.max=range.max;
@@ -70,7 +80,7 @@ function bind(){
   if(v.plan_date<range.min||v.plan_date>range.max){msg("dailyPlanMessage","Tanggal harus berada dalam minggu kerja Senin–Jumat yang tersedia.",true);return;}
   const weekday=new Date(v.plan_date+"T00:00:00").getDay();
   if(weekday===0||weekday===6){msg("dailyPlanMessage","Rencana kerja hanya dapat dibuat untuk Senin–Jumat.",true);return;}
-  const {error}=await sb.from("employee_daily_plans").upsert({employee_id:me.id,plan_date:v.plan_date,plan_text:v.plan_text.trim()},{onConflict:"employee_id,plan_date"});
+  const {error}=await sb.from("employee_daily_plans").upsert({employee_id:me.id,plan_date:v.plan_date,plan_text:v.plan_text.trim(),updated_at:new Date().toISOString()},{onConflict:"employee_id,plan_date"});
   if(error){msg("dailyPlanMessage",error.message,true);return;}
   msg("dailyPlanMessage","Rencana kerja berhasil disimpan.");planForm.elements.plan_text.value="";await loadPlans();
  };
