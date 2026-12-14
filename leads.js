@@ -82,5 +82,13 @@ function init(){
  $("leadForm").onsubmit=addLead;["leadSearch","leadYear","leadSource","leadTemp","leadState","leadDateFrom","leadDateTo"].forEach(id=>$(id)?.addEventListener(id==="leadSearch"?"input":"change",load));
  $("leadRows").onclick=e=>{const b=e.target.closest("[data-lead-detail]");if(b)openDetail(b.dataset.leadDetail);};
 }
-window.KAIZEN_LEADS={load,init};document.addEventListener("DOMContentLoaded",init);
+window.KAIZEN_LEADS={load,init};
+document.addEventListener("DOMContentLoaded",init);
+// Explicitly load after the sidebar navigation has switched to the Leads page.
+// This avoids relying solely on the main app's optional bridge callback.
+document.addEventListener("click",e=>{
+ const nav=e.target.closest('#mainNav [data-page="leads"]');
+ if(nav)window.setTimeout(()=>load(),0);
+});
+
 })();
