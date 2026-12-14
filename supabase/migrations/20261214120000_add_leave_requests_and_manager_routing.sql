@@ -24,6 +24,7 @@ alter table public.leave_requests enable row level security;
 revoke all on public.leave_requests from anon;
 grant select,insert,update on public.leave_requests to authenticated;
 
+drop policy if exists leave_requests_read_participant on public.leave_requests;
 create policy leave_requests_read_participant on public.leave_requests
 for select to authenticated
 using (
@@ -31,6 +32,7 @@ using (
   or manager_id = (select auth.uid())
   or exists (select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='ADMIN' and p.is_active=true)
 );
+drop policy if exists leave_requests_submit_self on public.leave_requests;
 create policy leave_requests_submit_self on public.leave_requests
 for insert to authenticated
 with check (
@@ -39,6 +41,7 @@ with check (
  and division=(select p.division from public.profiles p where p.id=(select auth.uid()))
  and status='PENDING' and decided_by is null and decided_at is null
 );
+drop policy if exists leave_requests_update_manager on public.leave_requests;
 create policy leave_requests_update_manager on public.leave_requests
 for update to authenticated
 using (
