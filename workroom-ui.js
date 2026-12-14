@@ -24,7 +24,7 @@ async function renderCalendar(){
  const el=$("teamCalendar");if(!el||!sb||!me)return;
  const year=calendarDate.getFullYear(),month=calendarDate.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),start=new Date(year,month,1-first.getDay());
  $("calendarMonthLabel").textContent=calendarDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
- const start=new Date(year,month,1-first.getDay()),cells=[];
+ const cells=[];
  const from=dateISO(start),to=dateISO(new Date(start.getFullYear(),start.getMonth(),start.getDate()+41));
  const [plans,activities,leaves]=await Promise.all([
  sb.from("employee_daily_plans").select("plan_date,plan_text,employee:profiles!employee_daily_plans_employee_id_fkey(full_name)").gte("plan_date",from).lte("plan_date",to),
@@ -53,17 +53,86 @@ async function loadLeave(){
   if(queue)queue.innerHTML=q.error?'<p class="form-message">'+esc(q.error.message)+'</p>':(q.data||[]).map(x=>'<article class="notification-item"><strong>'+esc(x.employee?.full_name||"Employee")+' · '+esc(x.leave_type)+'</strong><p>'+dateText(x.start_date)+' – '+dateText(x.end_date)+'</p><small>'+esc(x.reason)+'</small><div class="leave-actions"><button class="btn small primary" data-leave-decision="APPROVED" data-leave-id="'+x.id+'">Approve</button><button class="btn small secondary" data-leave-decision="REJECTED" data-leave-id="'+x.id+'">Reject</button></div></article>').join("")||'<div class="empty">Tidak ada pengajuan menunggu.</div>';
  }
 }
+
+let reminderCalendarDate=new Date(),selectedReminderDate=dateISO(new Date());
+const REMINDER_SETTINGS_KEY=()=> "ipm-reminder-settings-v1-"+(me?.id||"anonymous");
+function reminderSettingsDefaults(){return {inquiry:true,visit:true,vehicle:true,team:true,browser:true,defaultRule:"MORNING"};}
+function getReminderSettings(){try{return {...reminderSettingsDefaults(),...JSON.parse(localStorage.getItem(REMINDER_SETTINGS_KEY())||"{}")};}catch{return reminderSettingsDefaults();}}
+function setReminderSettings(){const s=getReminderSettings();window.KAIZEN_REMINDER_PREFS={...s};return s;}
+function renderReminderSettings(){
+ const s=getReminderSettings();
+ [["settingInquiry","inquiry"],["settingVisit","visit"],["settingVehicle","vehicle"],["settingTeam","team"],["settingBrowser","browser"]].forEach(([id,key])=>{const el=$(id);if(el)el.checked=!!s[key];});
+ if($("settingDefaultTime"))$("settingDefaultTime").value=s.defaultRule||"MORNING";
+ ["personalReminderForm","teamReminderForm"].forEach(id=>{const f=$(id);if(f&&!f.dataset.editId&&f.elements.notify_rule)f.elements.notify_rule.value=s.defaultRule||"MORNING";});
+ setReminderSettings();
+}
+function reminderTypeVisible(type,s){
+ const t=String(type||"").toUpperCase();
+ if(t==="QUOTATION"||t==="FOLLOW_UP")return s.inquiry;
+ if(t==="SURVEY")return s.visit;
+ if(t==="MEETING")return s.team;
+ return s.team||s.vehicle;
+}
+function readPersonalReminderRows(){try{return JSON.parse(localStorage.getItem("ipm-personal-reminders-v1")||"[]");}catch{return [];}}
+async function getReminderCalendarRows(){
+ const personal=readPersonalReminderRows().map(x=>({...x,source:"PERSONAL",event_at:x.event_at}));
+ let team=[];
+ if(sb&&me){const q=await sb.from("team_reminders").select("id,title,memo,reminder_type,event_at,status,participants:team_reminder_participants(participant_id)").order("event_at",{ascending:true}).limit(250);if(!q.error)team=(q.data||[]).map(x=>({...x,source:"TEAM"}));}
+ return [...personal,...team].filter(x=>x.event_at);
+}
+function reminderCalendarCategory(type,source){return source==="TEAM"?"team":"personal";}
+async function renderReminderCalendar(){
+ const grid=$("reminderCalendarGrid");if(!grid||!sb||!me)return;
+ const settings=getReminderSettings(),rows=(await getReminderCalendarRows()).filter(x=>reminderTypeVisible(x.reminder_type,settings));
+ const year=reminderCalendarDate.getFullYear(),month=reminderCalendarDate.getMonth(),first=new Date(year,month,1),offset=first.getDay(),start=new Date(year,month,1-offset),today=dateISO(new Date());
+ $("reminderCalendarMonth").textContent=reminderCalendarDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+ const days=["Min","Sen","Sel","Rab","Kam","Jum","Sab"].map(x=>'<div class="calendar-weekday">'+x+'</div>');
+ for(let i=0;i<42;i++){
+  const d=new Date(start);d.setDate(start.getDate()+i);const iso=dateISO(d),outside=d.getMonth()!==month,items=rows.filter(x=>dateISO(new Date(x.event_at))===iso);
+  const labels=items.slice(0,2).map(x=>{const overdue=new Date(x.event_at).getTime()<Date.now()&&x.status!=="COMPLETED"&&x.status!=="CANCELLED";return '<small class="'+(x.source==="TEAM"?"team":"")+(overdue?" overdue":"")+'">'+esc(x.title)+'</small>';}).join("");
+  days.push('<button type="button" class="reminder-calendar-day '+(outside?"outside ":"")+(iso===today?"today ":"")+(iso===selectedReminderDate?"selected":"")+'" data-reminder-date="'+iso+'"><b>'+d.getDate()+'</b>'+labels+(items.length>2?'<small>+'+(items.length-2)+' agenda</small>':"")+'</button>');
+ }
+ grid.innerHTML=days.join("");
+ renderReminderAgenda(rows);
+}
+function renderReminderAgenda(rows){
+ const el=$("reminderAgendaList");if(!el)return;
+ const d=new Date(selectedReminderDate+"T00:00:00");
+ $("reminderAgendaTitle").textContent=d.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const items=rows.filter(x=>dateISO(new Date(x.event_at))===selectedReminderDate).sort((a,b)=>new Date(a.event_at)-new Date(b.event_at));
+ el.innerHTML=items.map(x=>'<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+' · '+esc(x.source==="TEAM"?"Team":"Personal")+' · '+esc(x.reminder_type||"OTHER")+' · '+esc(x.status||"SCHEDULED")+'</small></article>').join("")||'<div class="empty">Tidak ada agenda pada tanggal ini.</div>';
+}
+function setReminderView(view){
+ document.querySelectorAll("[data-reminder-view]").forEach(x=>{const active=x.dataset.reminderView===view;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active));});
+ ["list","calendar","settings"].forEach(x=>{const el=$("reminder"+x[0].toUpperCase()+x.slice(1)+"View");if(el)el.hidden=x!==view;});
+ if(view==="calendar")renderReminderCalendar();
+ if(view==="settings")renderReminderSettings();
+}
+function saveReminderSettings(){
+ const settings={inquiry:$("settingInquiry")?.checked!==false,visit:$("settingVisit")?.checked!==false,vehicle:$("settingVehicle")?.checked!==false,team:$("settingTeam")?.checked!==false,browser:$("settingBrowser")?.checked!==false,defaultRule:$("settingDefaultTime")?.value||"MORNING"};
+ localStorage.setItem(REMINDER_SETTINGS_KEY(),JSON.stringify(settings));setReminderSettings();
+ ["personalReminderForm","teamReminderForm"].forEach(id=>{const f=$(id);if(f&&!f.dataset.editId&&f.elements.notify_rule)f.elements.notify_rule.value=settings.defaultRule;});
+ $("reminderSettingsMessage").textContent="Pengaturan berhasil disimpan pada browser ini.";
+ renderReminderCalendar();
+}
 function bind(){
+ window.addEventListener("kaizen-reminders-updated",()=>{if(!$("page-reminders")?.hidden&&!$("reminderCalendarView")?.hidden)renderReminderCalendar();});
  document.addEventListener("click",e=>{
   const guide=e.target.closest("[data-guide]");if(guide){document.querySelectorAll("[data-guide]").forEach(x=>x.classList.toggle("active",x===guide));showGuide(guide.dataset.guide);}
   const view=e.target.closest("[data-inquiry-view]");if(view){document.querySelectorAll("[data-inquiry-view]").forEach(x=>x.classList.toggle("active",x===view));$("inquiryListView").hidden=view.dataset.inquiryView!=="list";$("inquiryTimelineView").hidden=view.dataset.inquiryView!=="timeline";if(view.dataset.inquiryView==="timeline")renderTimeline();}
-  const sched=e.target.closest("[data-schedule-view]");if(sched){document.querySelectorAll("[data-schedule-view]").forEach(x=>x.classList.toggle("active",x===sched));}
+  const sched=e.target.closest("[data-schedule-view]");if(sched){document.querySelectorAll("[data-schedule-view]").forEach(x=>{const active=x===sched;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active));});$("scheduleOverviewView").hidden=sched.dataset.scheduleView!=="overview";$("scheduleVehicleView").hidden=sched.dataset.scheduleView!=="activity";if(sched.dataset.scheduleView==="activity")document.getElementById("refreshActivities")?.click();else renderCalendar();}
+  const reminderTab=e.target.closest("[data-reminder-view]");if(reminderTab)setReminderView(reminderTab.dataset.reminderView);
+  const reminderDay=e.target.closest("[data-reminder-date]");if(reminderDay){selectedReminderDate=reminderDay.dataset.reminderDate;renderReminderCalendar();}
+  if(e.target.closest("#reminderCalendarPrev")){reminderCalendarDate.setMonth(reminderCalendarDate.getMonth()-1);renderReminderCalendar();}
+  if(e.target.closest("#reminderCalendarNext")){reminderCalendarDate.setMonth(reminderCalendarDate.getMonth()+1);renderReminderCalendar();}
   if(e.target.closest("#calendarPrev")){calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar();}
   if(e.target.closest("#calendarNext")){calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar();}
   const decision=e.target.closest("[data-leave-decision]");if(decision)decideLeave(decision.dataset.leaveId,decision.dataset.leaveDecision);
-  const nav=e.target.closest('#mainNav [data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();
+  const nav=e.target.closest('#mainNav [data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();if(nav?.dataset.page==="reminders")setReminderView("list");
  });
  $("leaveRequestForm")?.addEventListener("submit",submitLeave);
+ $("saveReminderSettings")?.addEventListener("click",saveReminderSettings);
+ $("requestNotificationPermission")?.addEventListener("click",async()=>{if(!("Notification" in window)){$("reminderSettingsMessage").textContent="Browser ini tidak mendukung notifikasi.";return;}const permission=await Notification.requestPermission();$("reminderSettingsMessage").textContent=permission==="granted"?"Izin notifikasi browser aktif.": "Izin notifikasi: "+permission;});
  $("refreshScheduleCalendar")?.addEventListener("click",renderCalendar);
 }
 async function submitLeave(e){
@@ -93,7 +162,7 @@ async function loadManagerRouting(){
 }
 function init(){
  app=window.KAIZEN_APP;sb=app?.getClient?.();me=app?.getProfile?.();if(!sb||!me)return;
- bind();showGuide("dashboard");loadManagerRouting();if(location.hash==="#account")loadLeave();
+ bind();showGuide("dashboard");loadManagerRouting();renderReminderSettings();if(location.hash==="#account")loadLeave();
  const observer=new MutationObserver(()=>{if(!$("page-visits")?.hidden)renderCalendar();if(!$("page-account")?.hidden)loadLeave();});
  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
 }

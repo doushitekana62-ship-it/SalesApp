@@ -43,3 +43,64 @@ body{background:#f5f7fb;color:#202b3d}.app-shell{grid-template-columns:250px min
 .leads-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:leads-spin .7s linear infinite}
 @keyframes leads-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.leads-spinner{animation:none;border-right-color:currentColor}}
+
+/* Schedule, Vehicle Booking and Reminder Center — scoped module layout */
+.schedule-page,.reminders-page{padding-top:20px}
+.schedule-view-tabs,.reminder-view-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #e5ebf4}
+.schedule-tab,.reminder-tab{border:1px solid #dfe7f2;background:#fff;color:#52627a;border-radius:9px;padding:10px 15px;font-size:12px;font-weight:700}
+.schedule-tab.active,.reminder-tab.active{background:#246be5;border-color:#246be5;color:#fff;box-shadow:0 5px 14px #246be52a}
+.schedule-view-panel,.reminder-view-panel{min-width:0}
+.schedule-page .calendar-panel{margin-bottom:16px;padding:20px}
+.schedule-page .calendar-day{cursor:default}
+.vehicle-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.vehicle-status-card{padding:17px 19px;border:1px solid #e1e8f2;border-radius:13px;background:#fff;box-shadow:0 5px 18px #1b365b08}
+.vehicle-status-card span{display:block;color:#718098;font-size:11px;font-weight:700}
+.vehicle-status-card strong{display:block;color:#10213f;font-size:29px;margin-top:8px;font-variant-numeric:tabular-nums}
+.vehicle-booking-grid{margin-bottom:16px;align-items:start}
+.vehicle-booking-grid>.panel{min-width:0}
+.vehicle-booking-grid .panel,.vehicle-bookings-panel{padding:19px}
+.vehicle-booking-grid .panel-heading-row h3{margin:0 0 4px}
+.vehicle-booking-grid .panel-heading-row .muted{margin:0;font-size:11px}
+.vehicle-booking-grid .form-panel>label{display:grid;gap:6px;margin:0 0 13px;font-size:11px;font-weight:700;color:#53627a}
+.vehicle-booking-grid input,.vehicle-booking-grid select,.vehicle-booking-grid textarea{width:100%;border:1px solid #dce5f0;border-radius:8px;padding:10px 11px;background:#fff;color:#263852;font-size:12px}
+.vehicle-booking-grid .form-panel button{margin-top:5px}
+.vehicle-bookings-panel .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vehicle-bookings-panel .toolbar input,.vehicle-bookings-panel .toolbar select{height:36px;border:1px solid #dce5f0;border-radius:8px;padding:0 9px;font-size:11px}
+.vehicle-bookings-panel .table-wrap{overflow:auto}
+.vehicle-bookings-panel table{width:100%;min-width:950px;border-collapse:separate;border-spacing:0}
+.vehicle-bookings-panel th{background:#f4f7fc;color:#718098;font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:12px 10px;white-space:nowrap}
+.vehicle-bookings-panel td{padding:12px 10px;border-bottom:1px solid #edf1f6;color:#34445b;font-size:11px;vertical-align:middle}
+.vehicle-bookings-panel .photo-action{display:inline-flex;align-items:center;gap:4px;margin:3px 5px 3px 0;font-size:10px;color:#246bd3;cursor:pointer}
+.vehicle-bookings-panel .photo-action input{max-width:145px;font-size:9px}
+.reminder-calendar-panel{padding:20px}
+.reminder-calendar-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr);gap:18px;align-items:start}
+.reminder-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.reminder-calendar-grid .calendar-weekday{font-weight:700}
+.reminder-calendar-day{min-height:83px;border:1px solid #e7edf5;border-radius:9px;padding:8px;background:#fff;text-align:left;color:#253650}
+.reminder-calendar-day.outside{opacity:.4}
+.reminder-calendar-day.selected{border-color:#246be5;background:#eff5ff;box-shadow:inset 0 0 0 1px #246be5}
+.reminder-calendar-day.today{border-color:#86a9e8}
+.reminder-calendar-day b{font-size:11px}
+.reminder-calendar-day small{display:block;margin-top:5px;padding:2px 4px;border-radius:4px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#edf4ff;color:#3268b8}
+.reminder-calendar-day small.team{background:#eaf7f0;color:#258052}
+.reminder-calendar-day small.overdue{background:#fff0ed;color:#bd4a3d}
+.reminder-agenda{border:1px solid #e4ebf4;border-radius:12px;padding:15px;background:#fbfcfe;min-height:250px}
+.reminder-agenda h3{margin:0 0 12px;font-size:14px}
+.reminder-agenda .notification-item{padding:11px 0;border-bottom:1px solid #e9eef5}
+.reminder-agenda .notification-item:last-child{border-bottom:0}
+.reminder-settings-card{padding:20px;min-width:0}
+.reminder-settings-card .panel-heading-row h3{margin:0 0 4px}
+.reminder-settings-card .panel-heading-row .muted{font-size:11px;margin:0}
+.reminder-settings-card>label:not(.setting-toggle){display:grid;gap:7px;margin:13px 0;font-size:11px;font-weight:700;color:#53627a}
+.reminder-settings-card select{height:39px;border:1px solid #dce5f0;border-radius:8px;padding:0 10px;background:#fff;color:#263852}
+.setting-toggle{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:13px 0;border-bottom:1px solid #edf1f6;cursor:pointer}
+.setting-toggle span{min-width:0}
+.setting-toggle strong,.setting-toggle small{display:block}
+.setting-toggle strong{font-size:12px;color:#263852}
+.setting-toggle small{font-size:10px;color:#8190a5;margin-top:4px;line-height:1.45}
+.setting-toggle input{width:38px;height:21px;accent-color:#246be5;flex:0 0 auto}
+.setting-disabled{opacity:.58;cursor:not-allowed}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}
+.settings-note{font-size:10px;line-height:1.5;margin:12px 0 0}
+@media(max-width:1000px){.reminder-calendar-layout{grid-template-columns:1fr}.vehicle-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.schedule-view-tabs,.reminder-view-tabs{gap:6px}.schedule-tab,.reminder-tab{flex:1;padding:9px 8px;font-size:10px}.vehicle-status-grid{gap:8px}.vehicle-status-card{padding:13px}.vehicle-status-card strong{font-size:24px}.vehicle-booking-grid{grid-template-columns:1fr}.reminder-calendar-day{min-height:58px;padding:5px}.reminder-calendar-day small{font-size:8px}.reminder-settings-card{padding:15px}}
