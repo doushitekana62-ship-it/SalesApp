@@ -28,6 +28,7 @@ function renderPersonal(){
   const status=x.status||(new Date(x.event_at).getTime()<Date.now()?"COMPLETED":"SCHEDULED");
   return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+esc(status)+'</small><button class="btn small secondary" data-delete-personal="'+esc(x.id)+'">Hapus</button></article>';
  }).join("")||'<div class="empty">Belum ada pengingat pribadi di browser ini.</div>';
+  window.dispatchEvent(new Event("kaizen-reminders-updated"));
 }
 async function loadPlans(){
  if(!sb||!me)return;
@@ -67,6 +68,7 @@ async function loadTeamReminders(){
   const actions=owner&&x.status==="SCHEDULED"?'<div class="table-actions"><button class="btn small secondary" data-edit-team="'+x.id+'">Edit</button><button class="btn small secondary" data-team-status="'+x.id+'" data-status="COMPLETED">Complete</button><button class="btn small secondary" data-team-status="'+x.id+'" data-status="CANCELLED">Cancel</button></div>':"";
   return '<article class="notification-item"><strong>'+esc(x.title)+'</strong><p>'+esc(x.memo||"")+'</p><small>'+new Date(x.event_at).toLocaleString("id-ID")+' · '+esc(x.reminder_type)+' · '+esc(x.status)+(elapsed?" · Waktu terlewati; menunggu scheduler":"")+'</small><small>Peserta: '+esc(names||"—")+'</small>'+actions+'</article>';
  }).join("")||'<div class="empty">Belum ada pengingat tim.</div>';
+  window.dispatchEvent(new Event("kaizen-reminders-updated"));
 }
 async function loadParticipants(){
  if(!sb)return;
