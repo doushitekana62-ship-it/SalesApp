@@ -80,9 +80,20 @@ async function decideLeave(id,status){
  const {error}=await sb.from("leave_requests").update({status,manager_note:note||null,decided_by:me.id,decided_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id).eq("status","PENDING");
  if(error)window.alert("Gagal memperbarui pengajuan: "+error.message);else{await loadLeave();renderCalendar();}
 }
+async function loadManagerRouting(){
+ if(!me||me.role!=="ADMIN"||!$("leaveEmployeeSelect")||!sb)return;
+ const {data,error}=await sb.from("profiles").select("id,full_name,role,division,manager_id,is_active").eq("is_active",true).order("full_name");
+ if(error){$("leaveManagerMessage").textContent=error.message;return;}
+ const all=data||[],employees=all.filter(x=>x.role!=="DIRECTOR"&&x.role!=="ADMIN"),managers=all.filter(x=>x.role==="MANAGEMENT");
+ $("leaveEmployeeSelect").innerHTML=employees.map(x=>'<option value="'+x.id+'">'+esc(x.full_name)+' · '+esc(x.division)+'</option>').join("");
+ $("leaveManagerSelect").innerHTML='<option value="">— No manager assigned —</option>'+managers.map(x=>'<option value="'+x.id+'">'+esc(x.full_name)+' · '+esc(x.division)+'</option>').join("");
+ const selected=employees.find(x=>x.id===$("leaveEmployeeSelect").value);if(selected)$("leaveManagerSelect").value=selected.manager_id||"";
+ $("leaveEmployeeSelect").onchange=()=>{const x=employees.find(y=>y.id===$("leaveEmployeeSelect").value);$("leaveManagerSelect").value=x?.manager_id||"";};
+ $("saveLeaveManager").onclick=async()=>{const employeeId=$("leaveEmployeeSelect").value,managerId=$("leaveManagerSelect").value||null;const {error}=await sb.from("profiles").update({manager_id:managerId}).eq("id",employeeId);$("leaveManagerMessage").textContent=error?.message||"Manajer persetujuan berhasil diperbarui.";if(!error){const x=employees.find(y=>y.id===employeeId);if(x)x.manager_id=managerId;}};
+}
 function init(){
  app=window.KAIZEN_APP;sb=app?.getClient?.();me=app?.getProfile?.();if(!sb||!me)return;
- bind();showGuide("dashboard");if(location.hash==="#account")loadLeave();
+ bind();showGuide("dashboard");loadManagerRouting();if(location.hash==="#account")loadLeave();
  const observer=new MutationObserver(()=>{if(!$("page-visits")?.hidden)renderCalendar();if(!$("page-account")?.hidden)loadLeave();});
  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
 }
