@@ -104,3 +104,99 @@ body{background:#f5f7fb;color:#202b3d}.app-shell{grid-template-columns:250px min
 .settings-note{font-size:10px;line-height:1.5;margin:12px 0 0}
 @media(max-width:1000px){.reminder-calendar-layout{grid-template-columns:1fr}.vehicle-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.schedule-view-tabs,.reminder-view-tabs{gap:6px}.schedule-tab,.reminder-tab{flex:1;padding:9px 8px;font-size:10px}.vehicle-status-grid{gap:8px}.vehicle-status-card{padding:13px}.vehicle-status-card strong{font-size:24px}.vehicle-booking-grid{grid-template-columns:1fr}.reminder-calendar-day{min-height:58px;padding:5px}.reminder-calendar-day small{font-size:8px}.reminder-settings-card{padding:15px}}
+
+/* Final refinement: readable typography, stable calendar grid and compact weekly planning */
+.schedule-page,.reminders-page{font-family:"IBM Plex Sans",Arial,sans-serif;color:#172536}
+.schedule-page .page-intro h2,.reminders-page .page-intro h2{font-size:24px;letter-spacing:-.35px}
+.schedule-page .page-intro .muted,.reminders-page .page-intro .muted{font-size:12px}
+.schedule-page .panel h3,.reminders-page .panel h3{font-size:15px}
+.schedule-page .muted,.reminders-page .muted{font-size:11px}
+.schedule-page .btn,.reminders-page .btn{font-size:12px}
+.schedule-page .calendar-panel{padding:22px}
+.schedule-page .team-calendar{grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;align-items:stretch}
+.schedule-page .calendar-weekday{font-size:11px;font-weight:700;padding:9px}
+.schedule-page .calendar-day{display:block;grid-column:auto;grid-row:auto;min-width:0;min-height:92px;padding:10px;border:1px solid #e5eaf1;border-radius:10px;background:#fff;font-size:12px}
+.schedule-page .calendar-day b{display:block;font-size:13px;margin-bottom:6px}
+.schedule-page .calendar-day small{font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.schedule-page .calendar-day.outside{opacity:.45;background:#f8fafc}
+.schedule-page .calendar-day.today{background:#f0f5ff;border-color:#7ca2eb}
+.daily-plan-panel{padding:22px}
+.daily-plan-heading{align-items:flex-start}
+.daily-plan-heading h3{font-size:17px;margin:0 0 4px}
+.daily-plan-tools{display:flex;gap:8px}
+.weekly-plan-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0;padding:11px 13px;background:#f6f8fc;border:1px solid #e8edf5;border-radius:10px}
+.week-switcher{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.week-switcher strong{min-width:180px;text-align:center;font-size:13px;color:#263b59}
+.weekly-plan-toolbar>.muted{font-size:11px}
+.daily-plan-form{display:grid;grid-template-columns:minmax(150px,190px) minmax(260px,1fr) auto;gap:12px;align-items:end;padding:15px;background:#f8faff;border:1px solid #e4ebf6;border-radius:11px;margin-bottom:16px}
+.daily-plan-form>label{display:grid;gap:7px;margin:0;color:#44546b;font-size:12px;font-weight:700}
+.daily-plan-form input,.daily-plan-form textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid #d7e1ef;border-radius:8px;background:#fff;font-size:13px;color:#1f3049}
+.daily-plan-form textarea{min-height:44px;max-height:110px;resize:vertical}
+.daily-plan-form-actions{display:flex;gap:7px;align-items:center}
+.daily-plan-form .form-message{grid-column:1/-1;margin:0;min-height:0;font-size:11px}
+.weekly-plan-table-wrap{border:1px solid #e5eaf1;border-radius:10px}
+.weekly-plan-table{min-width:970px;table-layout:fixed;white-space:normal}
+.weekly-plan-table th,.weekly-plan-table td{padding:12px 11px;vertical-align:top;border-bottom:1px solid #edf1f6}
+.weekly-plan-table thead th{background:#f5f7fb;color:#64748b;font-size:10px;letter-spacing:.35px;text-align:left}
+.weekly-plan-table thead th span,.weekly-plan-table thead th strong{display:block}
+.weekly-plan-table thead th strong{font-size:12px;color:#263b59;margin-top:4px}
+.weekly-plan-table .weekly-member-head{width:190px}
+.weekly-plan-table tbody th{width:190px;background:#fbfcfe;text-align:left;white-space:normal}
+.weekly-plan-table tbody th strong,.weekly-plan-table tbody th small{display:block}
+.weekly-plan-table tbody th strong{font-size:12px;color:#263b59}
+.weekly-plan-table tbody th small{font-size:10px;color:#8491a3;margin-top:4px}
+.weekly-plan-table tbody th em{display:inline-block;margin-top:6px;padding:3px 7px;border-radius:12px;background:#eaf1ff;color:#3267bf;font-size:9px;font-style:normal}
+.weekly-plan-table tbody tr.own-plan-row th{background:#f0f5ff}
+.weekly-plan-cell{display:grid;gap:8px;min-height:48px}
+.weekly-plan-cell p{font-size:11px;line-height:1.45;color:#3a4a61;margin:0;overflow-wrap:anywhere}
+.plan-edit-button,.plan-add-button{justify-self:start;border:0;border-radius:6px;padding:5px 8px;background:#edf3ff;color:#2f66c2;font-size:10px;font-weight:700}
+.plan-add-button{background:#f3f6fa;color:#708096}
+.plan-empty{color:#b4bdca;font-size:12px}
+.daily-plan-footnote{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;color:#75849a;font-size:10px}
+.plan-legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:8px}
+.plan-legend-dot.own{background:#4a78d0}.plan-legend-dot.team{background:#aab6c7}
+.vehicle-status-grid{gap:14px}
+.vehicle-status-card{padding:19px 21px;border-radius:12px}
+.vehicle-status-card span{font-size:12px}
+.vehicle-status-card strong{font-size:31px}
+.vehicle-booking-grid{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:16px}
+.vehicle-booking-grid .panel,.vehicle-bookings-panel{padding:22px}
+.vehicle-booking-grid .panel-heading-row h3{font-size:16px}
+.vehicle-booking-grid .form-panel>label{font-size:12px;gap:7px;margin-bottom:15px}
+.vehicle-booking-grid input,.vehicle-booking-grid select,.vehicle-booking-grid textarea{font-family:"IBM Plex Sans",Arial,sans-serif;font-size:13px;padding:11px 12px;border-radius:9px}
+.vehicle-booking-grid textarea{min-height:80px}
+.vehicle-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.vehicle-form-actions .btn{padding:11px 16px}
+.vehicle-bookings-panel .panel-heading-row h3{font-size:16px}
+.vehicle-bookings-panel table{min-width:1120px}
+.vehicle-bookings-panel th{font-size:10px;padding:14px 12px}
+.vehicle-bookings-panel td{font-size:12px;padding:14px 12px}
+.vehicle-state-pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#edf3ff;color:#3566b6;font-size:10px;font-weight:700;white-space:nowrap}
+.vehicle-state-pill.in-use{background:#fff4df;color:#a66a0b}
+.vehicle-state-pill.done{background:#e8f6ef;color:#24845b}
+.vehicle-row-actions{display:flex;align-items:center;gap:9px;white-space:nowrap}
+.table-action-link{border:0;background:none;color:#2f68c7;font-size:11px;font-weight:700;padding:4px}
+.table-action-link.danger{color:#c34d48}
+.odometer-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.reminder-view-tabs{gap:9px}
+.reminder-tab{font-size:12px;padding:11px 16px}
+.reminders-page .content-grid{gap:16px}
+.reminders-page .form-panel{padding:22px}
+.reminders-page .form-panel h3{font-size:16px}
+.reminders-page .form-panel label:not(.participant-picker-label){font-size:12px;margin-bottom:14px}
+.reminders-page .form-panel input:not([type=checkbox]),.reminders-page .form-panel select,.reminders-page .form-panel textarea{font-size:13px;padding:11px 12px;border-radius:9px}
+.participant-picker-label{display:grid;gap:8px}
+.participant-picker-label>.muted{font-size:10px}
+.participant-picker-label input[type=search]{width:100%;min-height:40px}
+.participant-picker-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:190px;overflow:auto;padding:8px;border:1px solid #e1e8f1;border-radius:9px;background:#fbfcfe}
+.participant-option{display:flex!important;align-items:center;gap:8px;margin:0!important;padding:8px;border:1px solid #e8edf4;border-radius:7px;background:#fff;cursor:pointer}
+.participant-option input{width:15px;height:15px;accent-color:#2868d7;flex:0 0 auto}
+.participant-option span,.participant-option strong,.participant-option small{display:block;min-width:0}
+.participant-option strong{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.participant-option small{font-size:9px;color:#8491a3;margin-top:2px}
+.participant-picker-tags{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;align-items:center}
+.participant-tag{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:20px;background:#eaf1ff;color:#2d5ea9;font-size:10px;font-weight:600}
+.participant-tag button{border:0;background:transparent;color:#2d5ea9;font-size:14px;line-height:1;padding:0}
+.participant-picker-note{font-size:9px;color:#8491a3}
+@media(max-width:900px){.daily-plan-form{grid-template-columns:1fr 2fr}.daily-plan-form-actions{grid-column:1/-1}.vehicle-booking-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.schedule-page .page-intro h2,.reminders-page .page-intro h2{font-size:21px}.schedule-page .calendar-day{min-height:64px;padding:6px}.schedule-page .calendar-day small{font-size:8px}.daily-plan-panel,.vehicle-booking-grid .panel,.vehicle-bookings-panel,.reminders-page .form-panel{padding:15px}.weekly-plan-toolbar{align-items:flex-start;flex-direction:column}.week-switcher{width:100%}.week-switcher strong{min-width:130px;flex:1}.daily-plan-form{grid-template-columns:1fr}.daily-plan-form-actions,.daily-plan-form .form-message{grid-column:1}.participant-picker-options{grid-template-columns:1fr}}
