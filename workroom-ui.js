@@ -36,7 +36,8 @@ async function renderCalendar(){
  p.filter(x=>x.plan_date===iso).forEach(x=>entries.push('<small class="cal-plan">'+esc(x.employee?.full_name||"Plan")+'</small>'));
  a.filter(x=>x.visit_date===iso).forEach(x=>entries.push('<small class="cal-activity">'+esc(x.employee?.full_name||"Activity")+'</small>'));
  l.filter(x=>x.start_date<=iso&&x.end_date>=iso).forEach(x=>entries.push('<small class="'+(x.status==="APPROVED"?"cal-leave-approved":"cal-leave-pending")+'">'+esc(x.employee?.full_name||"Leave")+' · '+esc(x.status)+'</small>'));
- cells.push('<div class="calendar-day '+(outside?"outside ":"")+(iso===dateISO(new Date())?"today":"")+'><b>'+d.getDate()+'</b>'+entries.slice(0,3).join("")+'</div>');
+  const dayClass=["calendar-day",outside?"outside":"",iso===dateISO(new Date())?"today":""].filter(Boolean).join(" ");
+  cells.push('<div class="'+dayClass+'" data-calendar-date="'+iso+'"><b>'+d.getDate()+'</b>'+entries.slice(0,3).join("")+'</div>');
  }
  el.innerHTML=["Min","Sen","Sel","Rab","Kam","Jum","Sab"].map(x=>'<div class="calendar-weekday">'+x+'</div>').join("")+cells.join("");
  if(plans.error||activities.error||leaves.error)el.insertAdjacentHTML("beforeend",'<p class="form-message">Sebagian data kalender tidak dapat dimuat: '+esc(plans.error?.message||activities.error?.message||leaves.error?.message)+'</p>');
