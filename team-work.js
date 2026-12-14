@@ -109,7 +109,7 @@ function bind(){
   msg("dailyPlanMessage","Rencana kerja berhasil disimpan.");planForm.elements.plan_text.value="";await loadPlans();
  };
  $("refreshDailyPlans")?.addEventListener("click",loadPlans);
- $("personalReminderForm")?.addEventListener("submit",e=>{
+ $("personalReminderForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());
   const items=localRead();items.push({id:crypto.randomUUID(),...v,created_at:new Date().toISOString(),status:"SCHEDULED",notified:false});localWrite(items);if("Notification" in window&&Notification.permission==="default")await Notification.requestPermission();e.currentTarget.reset();msg("personalReminderMessage","Pengingat tersimpan di browser ini. Notifikasi hanya berjalan saat browser/aplikasi aktif.");renderPersonal();checkPersonalReminders();
  });
