@@ -63,6 +63,7 @@ function renderReminderSettings(){
  const s=getReminderSettings();
  [["settingInquiry","inquiry"],["settingVisit","visit"],["settingVehicle","vehicle"],["settingTeam","team"],["settingBrowser","browser"]].forEach(([id,key])=>{const el=$(id);if(el)el.checked=!!s[key];});
  if($("settingDefaultTime"))$("settingDefaultTime").value=s.defaultRule||"MORNING";
+ ["personalReminderForm","teamReminderForm"].forEach(id=>{const f=$(id);if(f&&!f.dataset.editId&&f.elements.notify_rule)f.elements.notify_rule.value=s.defaultRule||"MORNING";});
  setReminderSettings();
 }
 function reminderTypeVisible(type,s){
