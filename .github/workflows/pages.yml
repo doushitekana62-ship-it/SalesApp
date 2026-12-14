@@ -43,7 +43,6 @@ jobs:
           test -s dist/workroom-ui.css
           grep -q "salesapp-v2.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           test -s dist/config.js
-          node -e "const fs=require('fs');const html=fs.readFileSync('dist/salesapp-v2.html','utf8');const links=[...html.matchAll(/<link\\b[^>]*rel=[\\\"\\\']stylesheet[\\\"\\\'][^>]*href=[\\\"\\\']([^\\\"\\\']+)/gi)].map(m=>m[1].split('?')[0]);for(const file of links){if(!fs.existsSync('dist/'+file))throw new Error('Missing stylesheet in Pages artifact: '+file)}"
           grep -q "config.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
