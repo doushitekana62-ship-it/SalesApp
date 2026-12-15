@@ -2,7 +2,7 @@
 const C=window.SALESAPP_CONFIG||{},$=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let sb,me,rows=[],staff=[],current=null,activePage="dashboard",currentSalesActivities=[];
 // Capture sidebar navigation at document level so it is independent of bind() initialization.
-document.addEventListener("click",e=>{const item=e.target.closest("#mainNav [data-page]");if(!item)return;e.preventDefault();const target=item.dataset.page;if(target)page(target);},true);
+document.addEventListener("click",e=>{const item=e.target.closest("[data-page]");if(!item)return;e.preventDefault();const target=item.dataset.page;if(target)page(target);},true);
 const roles=()=>me?.role||"",manager=()=>["ADMIN","MANAGEMENT","DIRECTOR"].includes(roles());
 const msg=(s,bad=false)=>{const n=$("appNotice");n.hidden=!s;n.textContent=s;n.className="notice"+(bad?" error":"");};
 const pill=s=>'<span class="status-pill status-'+esc(s)+'">'+esc(({PROSPECT:"Prospect",IN_PROGRESS:"In Progress",QUOTATION_SENT:"Quotation Sent",AWAITING_CUSTOMER:"Awaiting Customer",NEW_ORDER:"New Order",REPEAT_ORDER:"Repeat Order",LOSS_ORDER:"Loss Order"})[s]||s)+'</span>';
