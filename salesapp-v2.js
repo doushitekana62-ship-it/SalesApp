@@ -273,5 +273,5 @@ function bind(){
 }
 if(!C.SUPABASE_URL||!C.SUPABASE_PUBLISHABLE_KEY){$("loginMessage").textContent="Konfigurasi belum tersedia. Muat ulang halaman atau periksa deployment GitHub Pages.";setConnectionStatus("error","Konfigurasi Supabase tidak tersedia");}
 else if(!window.supabase?.createClient){$("loginMessage").textContent="Library Supabase gagal dimuat. Periksa koneksi internet lalu muat ulang.";setConnectionStatus("error","Library Supabase gagal dimuat");}
-else{sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});exposeAppApi();bind();probeConnection();start().catch(e=>{$("loginMessage").textContent=e.message;setConnectionStatus("error","Gagal memulihkan sesi");});}
+else{sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});exposeAppApi();setAuthStatus("signing-in","Memeriksa sesi login…");bind();probeConnection();start().catch(e=>{setAuthStatus("signed-out","Status login: Tidak dapat diverifikasi");$("loginMessage").textContent=e.message||"Gagal memulihkan sesi login.";setConnectionStatus("error","Gagal memulihkan sesi");});}
 })();
