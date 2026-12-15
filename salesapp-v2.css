@@ -94,3 +94,28 @@
 .top-customer-row>b{overflow-wrap:anywhere}.top-customer-row>strong{text-align:right;white-space:nowrap}
 @media(max-width:1000px){.analytics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.analytics-filters{grid-template-columns:1fr}.top-customer-row{grid-template-columns:1fr 1fr 45px}.admin-target-panel{align-items:stretch}.admin-target-panel label{width:100%}}
+
+/* Inquiry summary charts appended to Analytics */
+.analytics-summary-section{margin-top:20px}
+.analytics-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid #dce8f8;padding:10px 4px;margin-bottom:12px}
+.analytics-section-title h3{margin:0;font-size:17px;letter-spacing:.2px}
+.analytics-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.analytics-summary-grid .panel{min-height:270px;overflow:hidden}
+.analytics-summary-grid .panel h3{font-size:12px;text-align:center;text-transform:uppercase;min-height:28px}
+.analytics-summary-grid .pie-chart-layout{grid-template-columns:minmax(105px,.9fr) minmax(115px,1.1fr);gap:8px}
+.analytics-summary-grid .pie-visual{width:min(100%,145px)}
+.analytics-summary-grid .pie-legend-item{font-size:9px;grid-template-columns:8px 1fr auto;gap:5px}
+.analytics-summary-grid .pie-legend-item b{font-size:9px}
+.rank-stacked-chart{display:grid;gap:10px}
+.rank-stacked-row{display:grid;grid-template-columns:minmax(95px,1fr) 2fr;gap:7px;align-items:center;font-size:9px}
+.rank-stacked-row>span{overflow-wrap:anywhere}
+.rank-stacked-track{height:17px;display:flex;background:#edf1f6;border-radius:3px;overflow:hidden}
+.rank-stacked-track i{height:100%;display:block}
+.rank-stacked-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:8px}
+.rank-stacked-legend span{display:flex;align-items:center;gap:4px}
+.rank-stacked-legend i{width:8px;height:8px;display:inline-block}
+.quotation-status-bars{display:grid;gap:12px}
+.quotation-status-row{display:grid;grid-template-columns:minmax(95px,1.2fr) 1fr 38px;gap:7px;align-items:center;font-size:9px}
+.quotation-status-row>b{text-align:right}
+@media(max-width:1100px){.analytics-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.analytics-summary-grid{grid-template-columns:1fr}.analytics-summary-grid .pie-chart-layout{grid-template-columns:minmax(110px,.8fr) minmax(125px,1.2fr)}.analytics-section-title{display:block}.analytics-section-title .muted{display:block;margin-top:4px}}
