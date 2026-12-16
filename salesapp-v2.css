@@ -168,3 +168,20 @@ input:focus,select:focus,textarea:focus{border-color:#8bb3f0;box-shadow:0 0 0 3p
 .modal-card .mom-form-item:has(input:disabled) label:after{content:"Terkunci — selesaikan meeting sebelumnya";grid-column:2;color:#8a929e;font-size:9px;font-weight:400}
 .modal-card .mom-form-item:has(input:disabled) button{display:none}
 @media(max-width:700px){.modal-card .mom-form-item{grid-template-columns:1fr;gap:5px}.modal-card .mom-form-item label{grid-template-columns:1fr;gap:5px}.modal-card .mom-form-item .mom-file-name{grid-column:1}.modal-card .mom-form-item:has(input:disabled) label:after{grid-column:1}}
+
+/* Keep quotation form geometry fixed; prevent native textarea drag-resizing. */
+#page-quotation,#page-quotation *{box-sizing:border-box}
+#page-quotation .quotation-form{width:100%;max-width:100%;overflow:hidden}
+#page-quotation .kaizen-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start}
+#page-quotation .kaizen-form-grid>label{display:grid;min-width:0;width:100%;margin:0}
+#page-quotation input,#page-quotation select,#page-quotation textarea{display:block;width:100%;max-width:100%;min-width:0;resize:none}
+#page-quotation textarea{min-height:76px;overflow-y:auto}
+#page-quotation .quotation-line{display:grid;grid-template-columns:88px minmax(160px,2fr) 72px 76px minmax(110px,1fr) 86px auto;gap:8px;min-width:0;max-width:100%;align-items:end}
+#page-quotation .quotation-line>*{min-width:0}
+#page-quotation .quotation-line label{width:100%;margin:0}
+#page-quotation .quotation-line input{width:100%;min-width:0}
+#page-quotation .quotation-line strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page-quotation .quotation-preview-shell{width:100%;max-width:100%;overflow:hidden}
+#page-quotation .quotation-live-preview{width:100%;max-width:100%;overflow:auto}
+@media(max-width:1000px){#page-quotation .quotation-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#page-quotation .kaizen-form-grid{grid-template-columns:minmax(0,1fr)}#page-quotation .kaizen-form-grid .span-2{grid-column:auto}#page-quotation .quotation-line{grid-template-columns:minmax(0,1fr)}}
