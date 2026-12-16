@@ -24,6 +24,7 @@ jobs:
           node --check i18n.js
           node --check leads.js
           node --check team-work.js
+          node --check kaizen-modules.js
           node --check workroom-ui.js
       - name: Validate Supabase variables
         env:
