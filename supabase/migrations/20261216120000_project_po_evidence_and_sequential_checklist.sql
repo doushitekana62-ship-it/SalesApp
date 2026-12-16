@@ -5,10 +5,12 @@ alter table public.inquiries
 
 -- A prospect can only become an official project after its PO evidence exists in private storage.
 drop function if exists public.convert_prospect(uuid,text,text,text);
+drop function if exists public.convert_prospect(uuid,text,text,numeric,text,text,text,text);
 create or replace function public.convert_prospect(
   p_id uuid,
   p_order_type text,
   p_po_number text,
+  p_po_value numeric,
   p_reason text,
   p_po_evidence_path text,
   p_po_evidence_file_name text,
@@ -25,7 +27,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required.'; end if;
   if p_order_type not in ('N','R') then raise exception 'Tipe order harus N atau R.'; end if;
-  if nullif(trim(p_po_number),'') is null or nullif(trim(p_reason),'') is null then
+  if nullif(trim(p_po_number),'') is null or p_po_value is null or p_po_value<=0 or nullif(trim(p_reason),'') is null then
     raise exception 'Nomor PO dan alasan konversi wajib diisi.';
   end if;
   if p_po_evidence_mime_type not in ('image/png','application/pdf') then
@@ -57,6 +59,7 @@ begin
   set project_no=v_code,
       order_type=p_order_type,
       po_number=trim(p_po_number),
+      po_value=p_po_value,
       po_evidence_path=p_po_evidence_path,
       po_evidence_file_name=p_po_evidence_file_name,
       po_evidence_mime_type=p_po_evidence_mime_type,
@@ -74,8 +77,8 @@ begin
   return v_row;
 end;
 $$;
-revoke all on function public.convert_prospect(uuid,text,text,text,text,text,text) from public, anon;
-grant execute on function public.convert_prospect(uuid,text,text,text,text,text,text) to authenticated;
+revoke all on function public.convert_prospect(uuid,text,text,numeric,text,text,text,text) from public, anon;
+grant execute on function public.convert_prospect(uuid,text,text,numeric,text,text,text,text) to authenticated;
 
 -- Only the next project step may be completed; every step requires a real stored photo.
 create or replace function public.complete_project_step(
