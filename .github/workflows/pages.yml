@@ -24,6 +24,8 @@ jobs:
           node --check i18n.js
           node --check leads.js
           node --check team-work.js
+          node --check kaizen-modules.js
+          node --check kaizen-modules.js
           node --check workroom-ui.js
       - name: Validate Supabase variables
         env:
@@ -38,14 +40,14 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           mkdir -p dist/assets
-          cp index.html salesapp-v2.html salesapp-v2.css workroom-ui.css salesapp-v2.js i18n.js leads.js team-work.js workroom-ui.js dist/
+          cp index.html salesapp-v2.html salesapp-v2.css workroom-ui.css salesapp-v2.js i18n.js leads.js team-work.js kaizen-modules.js workroom-ui.js dist/
           cp -R assets/. dist/assets/
           node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/config.js','window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');"
           sed -i -E "s|src=\"config.js([?][^\"]*)?\"|src=\"config.js?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
           sed -i -E "s|href=\"salesapp-v2.css([?][^\"]*)?\"|href=\"salesapp-v2.css?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
           sed -i -E "s|href=\"workroom-ui.css([?][^\"]*)?\"|href=\"workroom-ui.css?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
           sed -i -E "s|src=\"salesapp-v2.js([?][^\"]*)?\"|src=\"salesapp-v2.js?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
-          for script in i18n.js leads.js team-work.js workroom-ui.js; do
+          for script in i18n.js leads.js team-work.js kaizen-modules.js workroom-ui.js; do
             sed -i -E "s|src=\"${script}([?][^\"]*)?\"|src=\"${script}?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
             grep -q "src=\"${script}?v=${GITHUB_SHA}\"" dist/salesapp-v2.html
             test -s "dist/${script}"
