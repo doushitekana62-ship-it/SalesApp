@@ -129,7 +129,7 @@ function bind(){
   if(e.target.closest("#calendarPrev")){calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar();}
   if(e.target.closest("#calendarNext")){calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar();}
   const decision=e.target.closest("[data-leave-decision]");if(decision)decideLeave(decision.dataset.leaveId,decision.dataset.leaveDecision);
-  const nav=e.target.closest('#mainNav [data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();if(nav?.dataset.page==="reminders")setReminderView("list");
+  const nav=e.target.closest('[data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();if(nav?.dataset.page==="reminders")setReminderView("list");
  });
  $("leaveRequestForm")?.addEventListener("submit",submitLeave);
  $("saveReminderSettings")?.addEventListener("click",saveReminderSettings);
