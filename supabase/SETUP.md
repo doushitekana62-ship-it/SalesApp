@@ -71,8 +71,10 @@ Add the initial vehicle list in Supabase **Table Editor → vehicles**. Vehicle 
 - The first admin and employee profiles must be provisioned manually in Supabase Auth/Table Editor. An in-app invite-employee workflow is not implemented yet.
 - Management can send an in-app reminder manually. Automatic H-7 / H-3 / H-1 / overdue scheduling still needs a scheduled Edge Function or Supabase Cron.
 - Vehicle booking list and request form are present; odometer start/end photo capture and return workflow still need to be completed.
-- The current front end is an initial functional migration. Test all roles and RLS with separate test accounts before using company data.
-- Legacy Apps Script source files remain in the repository for reference, but the new page no longer calls the Apps Script endpoint.
+- Active employees can read every inquiry, inquiry history, and attached file. Inquiry updates remain restricted by role and assignment; Admin, Management, and Director retain their existing broader management access.
+- The New Inquiry form clears hidden edit-only validation fields before submit. MOM photos can be cleared before submission; uploaded MOM photos can be deleted by the uploader or Admin.
+- Admin can permanently delete a schedule/vehicle booking, including its linked visit and odometer photos. Archiving completed history remains available as a separate, non-destructive action.
+- The old Apps Script SalesApp and duplicate frontend tree have been removed. The separate Google Sheets Leads connector remains active.
 
 
 ## 8. Sales overview and inquiry updates
