@@ -30,8 +30,9 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          mkdir -p dist
+          mkdir -p dist/assets
           cp index.html salesapp-v2.html salesapp-v2.css workroom-ui.css salesapp-v2.js i18n.js leads.js team-work.js workroom-ui.js dist/
+          cp -R assets/. dist/assets/
           node -e "const fs=require('fs');const c={SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY};fs.writeFileSync('dist/config.js','window.SALESAPP_CONFIG = '+JSON.stringify(c)+';\\n');"
           sed -i -E "s|src=\"config.js([?][^\"]*)?\"|src=\"config.js?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
           sed -i -E "s|href=\"salesapp-v2.css([?][^\"]*)?\"|href=\"salesapp-v2.css?v=${GITHUB_SHA}\"|" dist/salesapp-v2.html
@@ -49,6 +50,10 @@ jobs:
           grep -q "salesapp-v2.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           test -s dist/config.js
           grep -q "config.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
+          test -s dist/assets/swifi-login.png
+          test -s dist/assets/swifi-dashboard.png
+          grep -q 'src="assets/swifi-login.png"' dist/salesapp-v2.html
+          grep -q 'src="assets/swifi-dashboard.png"' dist/salesapp-v2.html
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
