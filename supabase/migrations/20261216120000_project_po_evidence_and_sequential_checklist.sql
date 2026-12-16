@@ -28,8 +28,8 @@ begin
   if nullif(trim(p_po_number),'') is null or nullif(trim(p_reason),'') is null then
     raise exception 'Nomor PO dan alasan konversi wajib diisi.';
   end if;
-  if p_po_evidence_mime_type not in ('image/jpeg','image/png','application/pdf') then
-    raise exception 'Bukti PO harus berupa PNG, JPG, atau PDF.';
+  if p_po_evidence_mime_type not in ('image/png','application/pdf') then
+    raise exception 'Bukti PO harus berupa PNG atau PDF.';
   end if;
   if nullif(trim(p_po_evidence_path),'') is null
      or split_part(p_po_evidence_path,'/',1) <> p_id::text then
