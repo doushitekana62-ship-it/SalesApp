@@ -38,16 +38,9 @@ async function loadPlans(){
  const staff=staffResult.data||[],plans=planResult.data||[];visiblePlans=plans;
  const monday=new Date(range.min+"T12:00:00"),friday=new Date(range.max+"T12:00:00");
  $("planWeekLabel").textContent=monday.toLocaleDateString("id-ID",{day:"numeric",month:"short"})+" – "+friday.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
- $("dailyPlanHead").innerHTML='<tr><th class="weekly-member-head">Member</th>'+dates.map((d,i)=>'<th><span>'+["Sen","Sel","Rab","Kam","Jum"][i]+'</span><strong>'+new Date(d+"T12:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"short"})+'</strong></th>').join("")+'</tr>';
- $("dailyPlanRows").innerHTML=staff.map(employee=>{
-  const own=employee.id===me.id;
-  const cells=dates.map(date=>{
-   const plan=plans.find(x=>x.employee_id===employee.id&&x.plan_date===date);
-   if(plan)return '<td><div class="weekly-plan-cell"><p>'+esc(plan.plan_text)+'</p>'+(own?'<button type="button" class="plan-edit-button" data-edit-plan="'+plan.id+'">Edit</button>':'')+'</div></td>';
-   return '<td>'+(own?'<button type="button" class="plan-add-button" data-new-plan-date="'+date+'">＋ Tambah</button>':'<span class="plan-empty">—</span>')+'</td>';
-  }).join("");
-  return '<tr class="'+(own?"own-plan-row":"")+'"><th><strong>'+esc(employee.full_name)+'</strong><small>'+esc(employee.role)+'</small>'+(own?'<em>Anda</em>':"")+'</th>'+cells+'</tr>';
- }).join("")||'<tr><td colspan="6" class="empty">Belum ada karyawan aktif.</td></tr>';
+ $("dailyPlanHead").innerHTML="";
+ const todayPlan=plans.filter(x=>x.plan_date===today);
+ $("dailyPlanRows").innerHTML=staff.map(employee=>{const submitted=todayPlan.some(x=>x.employee_id===employee.id),own=employee.id===me.id,shortId=String(employee.id||"").slice(0,8).toUpperCase();return '<article class="employee-overview-card '+(submitted?"is-active-today":"is-idle-today")+'"><div class="employee-card-avatar">♙</div><div class="employee-card-identity"><strong>'+esc(employee.full_name)+'</strong><small>ID: '+esc(shortId)+'</small><small>'+esc(employee.role)+'</small></div><span class="employee-card-state">'+(submitted?"Aktivitas hari ini":"Belum mengisi")+'</span>'+(own?'<button type="button" class="employee-card-add" data-new-plan-date="'+today+'">'+(submitted?"Lihat / Edit":"Isi aktivitas")+'</button>':"")+'</article>';}).join("")||'<div class="empty">Belum ada karyawan aktif.</div>';
  const form=$("dailyPlanForm");
  if(form){form.elements.plan_date.min=range.min;form.elements.plan_date.max=range.max;if(!form.elements.plan_date.value||form.elements.plan_date.value<range.min||form.elements.plan_date.value>range.max)form.elements.plan_date.value=today>=range.min&&today<=range.max?today:range.min;form.hidden=!canPlan();}
 }
