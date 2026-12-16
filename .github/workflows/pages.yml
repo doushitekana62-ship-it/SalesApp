@@ -25,7 +25,6 @@ jobs:
           node --check leads.js
           node --check team-work.js
           node --check kaizen-modules.js
-          node --check kaizen-modules.js
           node --check workroom-ui.js
       - name: Validate Supabase variables
         env:
@@ -61,6 +60,8 @@ jobs:
           grep -q "config.js?v=${GITHUB_SHA}" dist/salesapp-v2.html
           test -s dist/assets/swifi-login.png
           test -s dist/assets/swifi-dashboard.png
+          test -s dist/assets/swifasia-logo.svg
+          grep -q 'assets/swifasia-logo.svg' dist/kaizen-modules.js
           grep -q 'src="assets/swifi-login.png"' dist/salesapp-v2.html
           grep -q 'src="assets/swifi-dashboard.png"' dist/salesapp-v2.html
           touch dist/.nojekyll
