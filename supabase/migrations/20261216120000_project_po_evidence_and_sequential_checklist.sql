@@ -5,6 +5,7 @@ alter table public.inquiries
 
 -- A prospect can only become an official project after its PO evidence exists in private storage.
 drop function if exists public.convert_prospect(uuid,text,text,text);
+drop function if exists public.convert_prospect(uuid,text,text,text,text,text,text);
 drop function if exists public.convert_prospect(uuid,text,text,numeric,text,text,text,text);
 create or replace function public.convert_prospect(
   p_id uuid,
