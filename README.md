@@ -1,12 +1,17 @@
 # KAIZEN SalesApp
 
-Static GitHub Pages frontend with Supabase Auth, Postgres, Row Level Security, and private Storage.
+Static GitHub Pages frontend with Supabase Auth, Postgres, Row Level Security, private Storage, and a read-only Google Sheets Leads integration through a Supabase Edge Function.
 
-## Current development branch
+## Active application entry points
 
-`feature/supabase-salesapp-core`
+- `index.html` redirects to `salesapp-v2.html`.
+- `salesapp-v2.html` is the active application shell.
+- `salesapp-v2.js` contains the active application logic.
+- `salesapp-v2.css` and `workroom-ui.css` contain active application styling.
+- `i18n.js`, `leads.js`, `team-work.js`, and `workroom-ui.js` are active modules loaded by `salesapp-v2.html`.
+- `config.js` is generated for the deployment build; Supabase browser-public values are injected by GitHub Actions.
 
-The new entry page is `salesapp-v2.html`; root `index.html` redirects to it. The legacy Apps Script files are retained for reference and rollback, but the new interface does not call Apps Script.
+Legacy Apps Script SalesApp files and the duplicated `frontend/` tree have been removed from this repository. The active Leads integration under `integrations/google-apps-script/` is separate and remains in use through the Supabase `mfi-leads` Edge Function.
 
 ## Implemented foundation
 
@@ -21,7 +26,7 @@ The new entry page is `salesapp-v2.html`; root `index.html` redirects to it. The
 - Private inquiry file storage, 10 MB per file.
 - Customer visit and daily activity tables.
 - Vehicle and booking tables.
-- GitHub Actions build injects Supabase URL and Publishable Key at build time; no endpoint or key is hardcoded in tracked frontend files.
+- Google Sheets Leads are read on demand through the authenticated Supabase Edge Function; Leads rows are not copied into Supabase.
 
 ## Supabase schema
 
@@ -32,6 +37,8 @@ See [supabase/SETUP.md](supabase/SETUP.md) and [supabase/schema.sql](supabase/sc
 GitHub Pages must use **GitHub Actions** as its source. Add repository Variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` under **Settings → Secrets and variables → Actions → Variables**.
 
 Do not place the Supabase `service_role` or secret key in GitHub or browser code.
+
+The Pages workflow copies the active frontend and its `assets/` directory into `dist/`, then validates the Swifi images and active application files before publishing.
 
 ## Employee account setup
 
