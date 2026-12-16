@@ -121,3 +121,26 @@
 @media(max-width:600px){.login-screen{padding:8px}.login-brand-panel{min-height:340px;padding:24px}.login-brand-copy{max-width:72%;margin:38px 0 22px}.login-brand-copy h1{font-size:29px}.login-mascot{width:145px;right:0;bottom:0}.login-card{padding:26px 22px}.login-connection .connection-row{align-items:flex-start;flex-direction:column}}
 .dashboard-art-placeholder{display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:0}
 .dashboard-art-placeholder img{width:100%;height:100%;max-height:230px;object-fit:contain;object-position:bottom center}
+
+
+/* UI polish: consistent motion, clear interaction feedback, and accessible reduced motion */
+:root{scroll-behavior:smooth}
+button,.btn,.nav-item,.dashboard-shortcut,.panel,.kpi,.dashboard-kpi-card,.analytics-summary-grid .panel,input,select,textarea,.login-card,.login-brand-panel,.login-mascot img,.dashboard-art-placeholder img{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .22s ease,transform .22s ease,opacity .22s ease}
+button:hover,.btn:hover{transform:translateY(-1px)}
+button:active,.btn:active{transform:translateY(0) scale(.985)}
+button:focus-visible,.btn:focus-visible,.nav-item:focus-visible,.dashboard-shortcut:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(37,99,235,.24);outline-offset:2px}
+.nav-item:hover{transform:translateX(2px)}
+.panel:hover,.kpi:hover,.dashboard-kpi-card:hover,.analytics-summary-grid .panel:hover{box-shadow:0 9px 24px rgba(20,36,58,.075);border-color:#d8e2ef}
+.dashboard-shortcut:hover{transform:translateX(3px);border-color:#cbdcf3;background:#f8fbff}
+.page-view:not([hidden]){animation:page-enter .28s ease both}
+.login-workroom{animation:login-enter .48s cubic-bezier(.2,.75,.25,1) both}
+.login-mascot img{animation:mascot-enter .65s .12s ease both}
+.dashboard-art-placeholder img{animation:mascot-float 7s ease-in-out infinite}
+.btn.primary{box-shadow:0 4px 12px rgba(37,99,235,.14)}
+.btn.primary:hover{box-shadow:0 7px 18px rgba(37,99,235,.22)}
+input:focus,select:focus,textarea:focus{border-color:#8bb3f0;box-shadow:0 0 0 3px rgba(37,99,235,.09);outline:0}
+@keyframes page-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes login-enter{from{opacity:0;transform:translateY(12px) scale(.992)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mascot-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mascot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
