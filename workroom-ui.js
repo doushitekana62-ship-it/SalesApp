@@ -130,7 +130,7 @@ function bind(){
   if(e.target.closest("#calendarNext")){calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar();}
   const decision=e.target.closest("[data-leave-decision]");if(decision)decideLeave(decision.dataset.leaveId,decision.dataset.leaveDecision);
   const nav=e.target.closest('[data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();if(nav?.dataset.page==="reminders")setReminderView("list");
- });
+ },true);
  $("leaveRequestForm")?.addEventListener("submit",submitLeave);
  $("saveReminderSettings")?.addEventListener("click",saveReminderSettings);
  $("requestNotificationPermission")?.addEventListener("click",async()=>{if(!("Notification" in window)){$("reminderSettingsMessage").textContent="Browser ini tidak mendukung notifikasi.";return;}const permission=await Notification.requestPermission();$("reminderSettingsMessage").textContent=permission==="granted"?"Izin notifikasi browser aktif.": "Izin notifikasi: "+permission;});
