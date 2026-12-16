@@ -185,3 +185,16 @@ input:focus,select:focus,textarea:focus{border-color:#8bb3f0;box-shadow:0 0 0 3p
 #page-quotation .quotation-live-preview{width:100%;max-width:100%;overflow:auto}
 @media(max-width:1000px){#page-quotation .quotation-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){#page-quotation .kaizen-form-grid{grid-template-columns:minmax(0,1fr)}#page-quotation .kaizen-form-grid .span-2{grid-column:auto}#page-quotation .quotation-line{grid-template-columns:minmax(0,1fr)}}
+
+/* Employee Daily Overview: stable form geometry */
+#dailyPlanForm.daily-plan-form{display:grid;grid-template-columns:minmax(170px,210px) minmax(0,1fr) auto;gap:12px;align-items:end;padding:14px 16px;margin:14px 0 16px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;min-width:0}
+#dailyPlanForm.daily-plan-form>label{display:grid;grid-template-rows:auto 44px;gap:7px;min-width:0;margin:0;font-size:11px;font-weight:600;color:#53627a}
+#dailyPlanForm.daily-plan-form input[type=date]{width:100%;height:44px;min-width:0;max-width:100%}
+#dailyPlanForm.daily-plan-form .daily-plan-description{min-width:0;width:100%}
+#dailyPlanForm.daily-plan-form textarea{display:block;width:100%;height:44px;min-height:44px;max-height:44px;resize:none;overflow-y:auto;line-height:1.35;padding:11px 12px;min-width:0}
+#dailyPlanForm .daily-plan-form-actions{display:flex;gap:7px;align-items:center;justify-content:flex-end;min-width:0}
+#dailyPlanForm .daily-plan-form-actions .btn{height:42px;white-space:nowrap}
+#dailyPlanForm #dailyPlanMessage{grid-column:1/-1;margin:0;min-height:0}
+#dailyPlanPanel .employee-overview-grid{margin-top:14px}
+@media(max-width:900px){#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(150px,210px) minmax(0,1fr)}#dailyPlanForm .daily-plan-form-actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:600px){#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(0,1fr);gap:10px}#dailyPlanForm .daily-plan-form-actions{grid-column:auto;flex-wrap:wrap}#dailyPlanForm #dailyPlanMessage{grid-column:auto}}
