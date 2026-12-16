@@ -39,12 +39,16 @@ begin
     select 1 from storage.objects o
     where o.bucket_id='salesapp-inquiry-files'
       and o.name=p_po_evidence_path
-  ) then raise exception 'File bukti PO belum ditemukan di storage.'; end if;
+      and o.metadata->>'mimetype'=p_po_evidence_mime_type
+  ) then raise exception 'File bukti PO belum ditemukan atau tipe file tidak cocok di storage.'; end if;
 
   select role into v_role from public.profiles
   where id=auth.uid() and is_active=true;
   if v_role not in ('ADMIN','MANAGEMENT','DIRECTOR','SALES') then
     raise exception 'Tidak memiliki izin konversi order.';
+  end if;
+  if not private.can_access_inquiry(p_id) then
+    raise exception 'Tidak memiliki akses ke inquiry ini.';
   end if;
 
   v_code := private.next_salesapp_number(p_order_type);
@@ -103,8 +107,8 @@ begin
   if p_evidence_path is null or split_part(p_evidence_path,'/',1)<>p_inquiry_id::text then
     raise exception 'Path bukti foto tidak valid.';
   end if;
-  if not exists(select 1 from storage.objects where bucket_id='salesapp-inquiry-files' and name=p_evidence_path) then
-    raise exception 'Foto bukti belum ditemukan di storage.';
+  if not exists(select 1 from storage.objects where bucket_id='salesapp-inquiry-files' and name=p_evidence_path and metadata->>'mimetype' in ('image/jpeg','image/png','image/webp')) then
+    raise exception 'Foto bukti belum ditemukan atau bukan file gambar.';
   end if;
   if not exists(select 1 from (values
     (1,'ENGINEERING_MEETING'),(2,'MATERIAL_PURCHASING'),
