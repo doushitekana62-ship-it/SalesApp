@@ -198,3 +198,17 @@ input:focus,select:focus,textarea:focus{border-color:#8bb3f0;box-shadow:0 0 0 3p
 #dailyPlanPanel .employee-overview-grid{margin-top:14px}
 @media(max-width:900px){#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(150px,210px) minmax(0,1fr)}#dailyPlanForm .daily-plan-form-actions{grid-column:1/-1;justify-content:flex-start}}
 @media(max-width:600px){#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(0,1fr);gap:10px}#dailyPlanForm .daily-plan-form-actions{grid-column:auto;flex-wrap:wrap}#dailyPlanForm #dailyPlanMessage{grid-column:auto}}
+
+/* Activity type in Employee Daily Overview form */
+#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(150px,190px) minmax(150px,190px) minmax(0,1fr) auto}
+#dailyPlanForm.daily-plan-form>label{grid-template-rows:auto 44px}
+#dailyPlanForm.daily-plan-form select{height:44px;width:100%;min-width:0;max-width:100%}
+.employee-card-summary{display:block;font-weight:400;line-height:1.4;margin-top:5px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.employee-overview-card[role="button"]{cursor: pointer}
+.employee-overview-card[role="button"]:focus-visible{outline:3px solid #8bb3f0;outline-offset:3px}
+.employee-plan-detail-body{padding:14px;border:1px solid var(--line);border-radius:9px;background:#f8fafc}
+.employee-plan-detail-type{display:inline-flex;padding:6px 10px;border-radius:20px;background:#e8f0ff;color:#2457a6;font-size:11px;font-weight:700}
+.employee-plan-detail-text{font-size:13px;line-height:1.7;white-space:normal;overflow-wrap:anywhere;margin:12px 0}
+.employee-plan-detail-body small{font-size:10px;color:var(--muted)}
+@media(max-width:900px){#dailyPlanForm.daily-plan-form{grid-template-columns:repeat(2,minmax(0,1fr))}#dailyPlanForm .daily-plan-description{grid-column:1/-1}}
+@media(max-width:600px){#dailyPlanForm.daily-plan-form{grid-template-columns:minmax(0,1fr)}#dailyPlanForm .daily-plan-description{grid-column:auto}}
