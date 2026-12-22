@@ -34,6 +34,12 @@ const I={
  command:'<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>',
  car:'<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
  arrowUpRight:'<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+ settings:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+ flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+ pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+ send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+ money:'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
  trending:'<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>'
 };
 const icon=(k,size=18,cls="")=>'<svg class="ui-icon '+cls+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(I[k]||"")+'</svg>';
@@ -131,6 +137,32 @@ function decorateStatic(){
  document.querySelectorAll('[data-action="new-inquiry"]').forEach(b=>{if(b.querySelector("svg"))return;const g=[...b.childNodes].find(n=>(n.nodeType===1&&/[＋+]/.test(n.textContent))||(n.nodeType===3&&/^\s*[＋+]/.test(n.nodeValue)));if(g){if(g.nodeType===1)g.remove();else g.nodeValue=g.nodeValue.replace(/^\s*[＋+]\s*/,"");}b.insertAdjacentHTML("afterbegin",icon("plus",18));});
 }
 
+/* ---------- Module decoration: glyph buttons/tabs, KPI chips, employee avatars ---------- */
+const LEAD_GLYPHS=[[/^\s*[↻⟳]\s*/,"refresh"],[/^\s*[＋+]\s*/,"plus"],[/^\s*[▦▤▣▥]\s*/,null],[/^\s*[♧♙⌖ⓘ◷⚙]\s*/,null]];
+const TAB_ICON={overview:"users",activity:"car",list:"bell",calendar:"calendar",settings:"settings"};
+function firstText(el){return [...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());}
+function decorateGlyphs(root){
+ root.querySelectorAll(".btn,.schedule-tab,.reminder-tab,.quotation-subnav button").forEach(b=>{
+  if(b.dataset.uiGlyph)return;
+  const t=firstText(b);let ic=null;
+  if(t){for(const [re,name] of LEAD_GLYPHS){if(re.test(t.nodeValue)){t.nodeValue=t.nodeValue.replace(re,"");ic=name;break;}}}
+  const tab=b.dataset.scheduleView||b.dataset.reminderView;if(tab)ic=TAB_ICON[tab]||ic;
+  if(ic&&!b.querySelector("svg"))b.insertAdjacentHTML("afterbegin",icon(ic,16));
+  const last=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.nodeValue.trim());
+  if(last&&/\s*[↗→]\s*$/.test(last.nodeValue)){last.nodeValue=last.nodeValue.replace(/\s*[↗→]\s*$/,"");if(!b.querySelector(".ui-icon-trail"))b.insertAdjacentHTML("beforeend",icon("arrowUpRight",14,"ui-icon-trail"));}
+  b.dataset.uiGlyph="1";
+ });
+}
+const KPI_SETS=[[".leads-kpi-card",["users","sparkles","flame","clock"],["brand","violet","danger","warning"]],["#page-analytics .kpi",["users","inquiry","package","money"],["brand","info","success","violet"]],["#page-users .kpi",["users","check","clock","xcircle"],["brand","success","warning","danger"]],[".vehicle-status-card",["car","calendar","pin","check"],["success","brand","warning","info"]]];
+function decorateKpis(){
+ KPI_SETS.forEach(([sel,icons,tones])=>document.querySelectorAll(sel).forEach((c,i)=>{if(c.querySelector(".kpi-chip"))return;c.classList.add("tone-"+tones[i%tones.length]);c.insertAdjacentHTML("afterbegin",'<span class="kpi-chip" aria-hidden="true">'+icon(icons[i%icons.length],18)+'</span>');}));
+}
+function decorateEmployees(root){
+ root.querySelectorAll(".employee-card-avatar:not([data-ui])").forEach(a=>{const name=a.parentElement?.querySelector(".employee-card-identity strong")?.textContent||"";a.dataset.ui="1";a.textContent=initials(name);a.classList.add("tone-"+toneFor(name));});
+}
+let modScheduled=false;
+function decorateModules(){if(modScheduled)return;modScheduled=true;requestAnimationFrame(()=>{modScheduled=false;const main=document.querySelector(".main-area");if(!main)return;decorateGlyphs(main);decorateKpis();decorateEmployees(main);});}
+
 /* ---------- Tables: code, customer avatar, chevron ---------- */
 const TONES=["violet","info","brand","warning","success","danger"];
 function initials(name){const w=String(name||"").replace(/^(PT|CV|UD)\.?\s+/i,"").split(/\s+/).filter(Boolean);return ((w[0]||"?")[0]+(w[1]?w[1][0]:"")).toUpperCase();}
@@ -196,7 +228,11 @@ function init(){
  ["inquiryRows","dashboardInquiryRows"].forEach(id=>{const tb=$(id);if(tb){enhanceRows(tb);new MutationObserver(()=>enhanceRows(tb)).observe(tb,{childList:true});}});
  const kpi=$("kpiProspect");if(kpi)new MutationObserver(renderPipeline).observe(kpi,{childList:true,characterData:true,subtree:true});
  renderPipeline();
- window.KAIZEN_UI={icon,renderTimeline,refresh:()=>{buildNav();decorateStatic();renderPipeline();}};
+ decorateModules();
+ /* Dynamic module content (team cards, kaizen pages, dialogs): decoration is idempotent and only
+    rewrites elements that still carry legacy glyphs, so this observer converges after one pass. */
+ const main=document.querySelector(".main-area");if(main)new MutationObserver(m=>{if(m.some(r=>r.addedNodes.length))decorateModules();}).observe(main,{childList:true,subtree:true});
+ window.KAIZEN_UI={icon,renderTimeline,refresh:()=>{buildNav();decorateStatic();renderPipeline();decorateModules();}};
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
