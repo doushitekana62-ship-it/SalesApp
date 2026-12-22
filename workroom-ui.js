@@ -1,13 +1,9 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let app=null,sb=null,me=null,calendarDate=new Date();
+let app=null,sb=null,me=null;
 const dateISO=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 const dateText=s=>new Date(s+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"short"});
-function renderTimeline(){
- const el=$("inquiryTimelineView"),rows=app?.getRows?.()||[];if(!el)return;
- el.innerHTML=rows.slice().sort((a,b)=>String(a.received_date||"").localeCompare(String(b.received_date||""))).map(x=>'<article class="timeline-row"><div><strong>'+dateText(x.received_date||dateISO(new Date()))+'</strong><small>Deadline: '+(x.deadline?dateText(x.deadline):"—")+'</small></div><div><strong>'+esc(x.project_no||x.prospect_no)+' · '+esc(x.project_name)+'</strong><p>'+esc(x.customer)+' · <span class="status-pill">'+esc(x.status)+'</span></p></div></article>').join("")||'<div class="empty">Tidak ada data timeline.</div>';
-}
 const guides={
  dashboard:["Dashboard","Ringkasan pekerjaan dan angka utama.","Semua role aktif dapat melihat ringkasan sesuai hak akses.",["Periksa KPI inquiry, quotation, order, dan loss.","Buka Recent Inquiry untuk melihat pekerjaan terbaru.","Gunakan Quick Access untuk berpindah ke modul terkait."]],
  inquiries:["Inquiry Register","Pusat pencatatan inquiry hingga menjadi project.","Sales dan Maintenance membuat inquiry; role lain memperbarui bagian sesuai kewenangannya.",["Pilih New Inquiry untuk membuat catatan baru.","Isi informasi utama customer dan project.","Tambahkan PIC, deadline, rank, dan informasi teknis/komersial bila tersedia.","Buka detail inquiry untuk memperbarui status, mengunggah dokumen, dan melihat riwayat.","Setiap perubahan yang diwajibkan sistem harus disertai alasan."]],
@@ -20,28 +16,6 @@ const guides={
  notifications:["Notifications","Pusat notifikasi assignment, deadline, dan pembaruan sistem.","Notifikasi ditampilkan kepada penerima yang dituju.",["Buka Notifications dari menu samping.","Periksa judul, pesan, dan waktu.","Buka Inquiry terkait untuk menindaklanjuti pemberitahuan."]]
 };
 function showGuide(topic){const el=$("guideContent"),g=guides[topic]||guides.dashboard;if(!el)return;el.innerHTML="<h3>"+esc(g[0])+"</h3><p>"+esc(g[1])+"</p><h4>Role &amp; Access</h4><p>"+esc(g[2])+"</p><h4>How to use</h4><ol>"+g[3].map(x=>"<li>"+esc(x)+"</li>").join("")+"</ol>";}
-async function renderCalendar(){
- const el=$("teamCalendar");if(!el||!sb||!me)return;
- const year=calendarDate.getFullYear(),month=calendarDate.getMonth(),first=new Date(year,month,1),last=new Date(year,month+1,0),start=new Date(year,month,1-first.getDay());
- $("calendarMonthLabel").textContent=calendarDate.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
- const cells=[];
- const from=dateISO(start),to=dateISO(new Date(start.getFullYear(),start.getMonth(),start.getDate()+41));
- const [plans,activities,leaves]=await Promise.all([
- sb.from("employee_daily_plans").select("plan_date,plan_text,employee:profiles!employee_daily_plans_employee_id_fkey(full_name)").gte("plan_date",from).lte("plan_date",to),
- sb.from("customer_visits").select("visit_date,purpose,employee:profiles!customer_visits_employee_id_fkey(full_name)").gte("visit_date",from).lte("visit_date",to),
- sb.from("leave_requests").select("start_date,end_date,status,employee:profiles!leave_requests_employee_id_fkey(full_name)").in("status",["PENDING","APPROVED"]).lte("start_date",to).gte("end_date",from)
- ]);
- const p=plans.data||[],a=activities.data||[],l=leaves.data||[];
- for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=dateISO(d),outside=d.getMonth()!==month;const entries=[];
- p.filter(x=>x.plan_date===iso).forEach(x=>entries.push('<small class="cal-plan">'+esc(x.employee?.full_name||"Plan")+'</small>'));
- a.filter(x=>x.visit_date===iso).forEach(x=>entries.push('<small class="cal-activity">'+esc(x.employee?.full_name||"Activity")+'</small>'));
- l.filter(x=>x.start_date<=iso&&x.end_date>=iso).forEach(x=>entries.push('<small class="'+(x.status==="APPROVED"?"cal-leave-approved":"cal-leave-pending")+'">'+esc(x.employee?.full_name||"Leave")+' · '+esc(x.status)+'</small>'));
-  const dayClass=["calendar-day",outside?"outside":"",iso===dateISO(new Date())?"today":""].filter(Boolean).join(" ");
-  cells.push('<div class="'+dayClass+'" data-calendar-date="'+iso+'"><b>'+d.getDate()+'</b>'+entries.slice(0,3).join("")+'</div>');
- }
- el.innerHTML=["Min","Sen","Sel","Rab","Kam","Jum","Sab"].map(x=>'<div class="calendar-weekday">'+x+'</div>').join("")+cells.join("");
- if(plans.error||activities.error||leaves.error)el.insertAdjacentHTML("beforeend",'<p class="form-message">Sebagian data kalender tidak dapat dimuat: '+esc(plans.error?.message||activities.error?.message||leaves.error?.message)+'</p>');
-}
 async function loadLeave(){
  if(!sb||!me)return;
  const history=$("leaveRequestHistory"),panel=$("leaveApprovalPanel");
@@ -120,21 +94,17 @@ function bind(){
  window.addEventListener("kaizen-reminders-updated",()=>{if(!$("page-reminders")?.hidden&&!$("reminderCalendarView")?.hidden)renderReminderCalendar();});
  document.addEventListener("click",e=>{
   const guide=e.target.closest("[data-guide]");if(guide){document.querySelectorAll("[data-guide]").forEach(x=>x.classList.toggle("active",x===guide));showGuide(guide.dataset.guide);}
-  const view=e.target.closest("[data-inquiry-view]");if(view){document.querySelectorAll("[data-inquiry-view]").forEach(x=>x.classList.toggle("active",x===view));$("inquiryListView").hidden=view.dataset.inquiryView!=="list";$("inquiryTimelineView").hidden=view.dataset.inquiryView!=="timeline";if(view.dataset.inquiryView==="timeline")renderTimeline();}
-  const sched=e.target.closest("[data-schedule-view]");if(sched){document.querySelectorAll("[data-schedule-view]").forEach(x=>{const active=x===sched;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active));});$("scheduleOverviewView").hidden=sched.dataset.scheduleView!=="overview";$("scheduleVehicleView").hidden=sched.dataset.scheduleView!=="activity";if(sched.dataset.scheduleView==="activity")document.getElementById("refreshActivities")?.click();else renderCalendar();}
+  const sched=e.target.closest("[data-schedule-view]");if(sched){document.querySelectorAll("[data-schedule-view]").forEach(x=>{const active=x===sched;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active));});$("scheduleOverviewView").hidden=sched.dataset.scheduleView!=="overview";$("scheduleVehicleView").hidden=sched.dataset.scheduleView!=="activity";if(sched.dataset.scheduleView==="activity")document.getElementById("refreshActivities")?.click();}
   const reminderTab=e.target.closest("[data-reminder-view]");if(reminderTab)setReminderView(reminderTab.dataset.reminderView);
   const reminderDay=e.target.closest("[data-reminder-date]");if(reminderDay){selectedReminderDate=reminderDay.dataset.reminderDate;renderReminderCalendar();}
   if(e.target.closest("#reminderCalendarPrev")){reminderCalendarDate.setMonth(reminderCalendarDate.getMonth()-1);renderReminderCalendar();}
   if(e.target.closest("#reminderCalendarNext")){reminderCalendarDate.setMonth(reminderCalendarDate.getMonth()+1);renderReminderCalendar();}
-  if(e.target.closest("#calendarPrev")){calendarDate.setMonth(calendarDate.getMonth()-1);renderCalendar();}
-  if(e.target.closest("#calendarNext")){calendarDate.setMonth(calendarDate.getMonth()+1);renderCalendar();}
   const decision=e.target.closest("[data-leave-decision]");if(decision)decideLeave(decision.dataset.leaveId,decision.dataset.leaveDecision);
-  const nav=e.target.closest('[data-page]');if(nav?.dataset.page==="account")loadLeave();if(nav?.dataset.page==="visits")renderCalendar();if(nav?.dataset.page==="reminders")setReminderView("list");
+  const nav=e.target.closest('[data-page]');if(nav?.dataset.page==="reminders")setReminderView("list");
  },true);
  $("leaveRequestForm")?.addEventListener("submit",submitLeave);
  $("saveReminderSettings")?.addEventListener("click",saveReminderSettings);
  $("requestNotificationPermission")?.addEventListener("click",async()=>{if(!("Notification" in window)){$("reminderSettingsMessage").textContent="Browser ini tidak mendukung notifikasi.";return;}const permission=await Notification.requestPermission();$("reminderSettingsMessage").textContent=permission==="granted"?"Izin notifikasi browser aktif.": "Izin notifikasi: "+permission;});
- $("refreshScheduleCalendar")?.addEventListener("click",renderCalendar);
 }
 async function submitLeave(e){
  e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f).entries()),message=$("leaveRequestMessage");
@@ -142,13 +112,13 @@ async function submitLeave(e){
  if(v.end_date<v.start_date){message.textContent="Tanggal selesai tidak boleh sebelum tanggal mulai.";return;}
  const {error}=await sb.from("leave_requests").insert({employee_id:me.id,manager_id:me.manager_id,division:me.division,leave_type:v.leave_type,start_date:v.start_date,end_date:v.end_date,reason:v.reason.trim()});
  message.textContent=error?.message||"Pengajuan cuti berhasil dikirim kepada manajer divisi.";
- if(!error){f.reset();await loadLeave();renderCalendar();}
+ if(!error){f.reset();await loadLeave();}
 }
 async function decideLeave(id,status){
  const note=window.prompt(status==="APPROVED"?"Catatan persetujuan (opsional):":"Alasan penolakan:");
  if(note===null)return;
  const {error}=await sb.from("leave_requests").update({status,manager_note:note||null,decided_by:me.id,decided_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id).eq("status","PENDING");
- if(error)window.alert("Gagal memperbarui pengajuan: "+error.message);else{await loadLeave();renderCalendar();}
+ if(error)window.alert("Gagal memperbarui pengajuan: "+error.message);else{await loadLeave();}
 }
 async function loadManagerRouting(){
  if(!me||me.role!=="ADMIN"||!$("leaveEmployeeSelect")||!sb)return;
@@ -164,8 +134,9 @@ async function loadManagerRouting(){
 function init(){
  app=window.KAIZEN_APP;sb=app?.getClient?.();me=app?.getProfile?.();if(!sb||!me)return;
  bind();showGuide("dashboard");loadManagerRouting();renderReminderSettings();if(location.hash==="#account")loadLeave();
- const observer=new MutationObserver(()=>{if(!$("page-visits")?.hidden)renderCalendar();if(!$("page-account")?.hidden)loadLeave();});
- observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["hidden"]});
+ /* Load leave data only when the My Account page becomes visible (was: on every hidden-attribute change in the whole document). */
+ const account=$("page-account");let accountShown=account?!account.hidden:false;
+ if(account)new MutationObserver(()=>{const shown=!account.hidden;if(shown&&!accountShown)loadLeave();accountShown=shown;}).observe(account,{attributes:true,attributeFilter:["hidden"]});
 }
 document.addEventListener("DOMContentLoaded",()=>{let n=0;const t=setInterval(()=>{init();if(window.KAIZEN_APP?.getProfile?.()||++n>40)clearInterval(t);},500);});
 })();

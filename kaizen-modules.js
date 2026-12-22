@@ -3,7 +3,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
 let mounted=false;
 function mount(){if(mounted)return;mounted=true;const nav=document.getElementById("mainNav"),main=document.querySelector(".main-area");if(!nav||!main)return;
-nav.insertAdjacentHTML("beforeend",'<button class="nav-item" data-page="inventory" type="button">▣ Inventory</button><button class="nav-item" data-page="quotation" type="button">▤ Quotation Generator</button>');
+nav.insertAdjacentHTML("beforeend",'<button class="nav-item" data-page="inventory" type="button">Inventory</button><button class="nav-item" data-page="quotation" type="button">Quotation Generator</button>');
 main.insertAdjacentHTML("beforeend",`
 <section id="page-inventory" class="page-view kaizen-module-page" hidden><div class="page-intro"><div><p class="eyebrow">WORKSPACE / INVENTORY</p><h2>Inventory Management</h2><p class="muted">Pantau stok barang pinjaman dan merchandise customer.</p></div></div>
 <div class="kaizen-module-grid"><article class="panel kaizen-form-panel"><h3>Tambah Barang</h3><form id="inventoryItemForm"><label>Nama barang<input name="item_name" required maxlength="180"></label><label>Qty awal<input name="opening_qty" type="number" min="0" step="1" required></label><label>Tanggal penginputan<input name="input_date" type="date" required></label><label>Jenis barang<select name="item_type"><option value="LOANABLE">Barang yang bisa dipinjam</option><option value="MERCHANDISE">Merchandise customer</option></select></label><button class="btn primary" type="submit">Simpan Barang</button><p id="inventoryMessage" class="form-message"></p></form></article>

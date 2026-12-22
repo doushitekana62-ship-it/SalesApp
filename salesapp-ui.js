@@ -41,7 +41,7 @@ window.KAIZEN_UI_ICON=icon;
 
 const PAGE_ICON={dashboard:"dashboard",inquiries:"inquiry",leads:"users",visits:"calendar",reminders:"clock",analytics:"chart",notifications:"bell",inventory:"package",quotation:"file",users:"shield",account:"account",guide:"help"};
 const GROUPS=[["WORKSPACE",["dashboard","inquiries","leads","visits","reminders"]],["INSIGHTS",["analytics","notifications"]],["OPERATIONS",["inventory","quotation"]],["SETTINGS",["users","account","guide"]]];
-const GLYPH=/^[\s\u25A0-\u25FF\u2600-\u26FF\u2190-\u21FF\u2295-\u22FF\u2460-\u24FF\uFF0B+]+/;
+const GLYPH=/^[\s\u2190-\u21FF\u2295-\u23FF\u2460-\u24FF\u25A0-\u27BF\uFF0B+]+/;
 
 /* Strip legacy glyph prefixes (▦ ♧ ⌖ …) from the first text node of an element. */
 function stripGlyph(el){const t=[...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());if(t){const v=t.nodeValue.replace(GLYPH,"");if(v!==t.nodeValue)t.nodeValue=v;}}
@@ -63,16 +63,17 @@ function buildNav(){
   });
   /* any unknown future nav item stays visible in WORKSPACE */
   [...nav.children].filter(x=>x.classList?.contains("nav-item")).forEach(b=>nav.querySelector('.nav-group[data-group="WORKSPACE"]').appendChild(b));
-  nav.querySelectorAll(".nav-group").forEach(g=>{g.hidden=![...g.querySelectorAll(".nav-item")].some(b=>!b.hidden);});
+  nav.querySelectorAll(".nav-group").forEach(g=>setHidden(g,![...g.querySelectorAll(".nav-item")].some(b=>!b.hidden)));
   if(!nav.querySelector(".nav-indicator")){const ind=document.createElement("span");ind.className="nav-indicator";ind.setAttribute("aria-hidden","true");nav.prepend(ind);}
   moveIndicator();
  }finally{navBusy=false;}
 }
 function moveIndicator(){
  const nav=$("mainNav"),ind=nav?.querySelector(".nav-indicator"),act=nav?.querySelector(".nav-item.active:not([hidden])");if(!ind)return;
- nav.querySelectorAll(".nav-item").forEach(b=>{if(b.classList.contains("active"))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
- if(!act){ind.style.opacity="0";return;}
- ind.style.opacity="1";ind.style.transform="translateY("+(act.offsetTop)+"px)";ind.style.height=act.offsetHeight+"px";
+ nav.querySelectorAll(".nav-item").forEach(b=>setAttr(b,"aria-current",b.classList.contains("active")?"page":null));
+ if(!act){if(ind.style.opacity!=="0")ind.style.opacity="0";return;}
+ const t="translateY("+act.offsetTop+"px)",h=act.offsetHeight+"px";
+ if(ind.style.opacity!=="1")ind.style.opacity="1";if(ind.style.transform!==t)ind.style.transform=t;if(ind.style.height!==h)ind.style.height=h;
 }
 function buildSidebarChrome(){
  const sb=document.querySelector(".sidebar");if(!sb||sb.dataset.ui)return;sb.dataset.ui="1";
@@ -101,15 +102,23 @@ function buildTopbar(){
  const logout=$("logoutButton");if(logout){logout.classList.add("icon-btn","topbar-logout");logout.classList.remove("btn","secondary");const t=[...logout.childNodes].find(n=>n.nodeType===3);const s=document.createElement("span");s.className="sr-only";s.textContent=t?t.nodeValue:"Keluar";if(t)t.replaceWith(s);else logout.appendChild(s);logout.insertAdjacentHTML("afterbegin",icon("logout",18));logout.title="Keluar";}
  syncBell();
 }
-function syncBell(){const src=$("notificationBadge"),dot=document.querySelector(".topbar-bell .bell-dot");if(!src||!dot)return;const n=parseInt(src.textContent,10);dot.hidden=!(n>0);dot.textContent=n>0?(n>9?"9+":String(n)):"";}
+function syncBell(){const src=$("notificationBadge"),dot=document.querySelector(".topbar-bell .bell-dot");if(!src||!dot)return;const n=parseInt(src.textContent,10);setHidden(dot,!(n>0));const t=n>0?(n>9?"9+":String(n)):"";if(dot.textContent!==t)dot.textContent=t;}
 
 /* ---------- Toast (#appNotice) ---------- */
-let toastTimer=null;
+/* Mutation-safe helpers: only touch the DOM when the value really changes, otherwise
+   our own MutationObservers (and i18n.js's body-wide observer) would re-trigger forever. */
+const setClass=(el,c,on)=>{if(el&&el.classList.contains(c)!==on)el.classList.toggle(c,on);};
+const setAttr=(el,a,v)=>{if(!el)return;if(v==null){if(el.hasAttribute(a))el.removeAttribute(a);}else if(el.getAttribute(a)!==v)el.setAttribute(a,v);};
+const setHidden=(el,h)=>{if(el&&el.hidden!==h)el.hidden=h;};
+let toastTimer=null,toastText="";
 function syncToast(){
- const n=$("appNotice");if(!n)return;clearTimeout(toastTimer);
- if(n.hidden||!n.textContent.trim()){n.classList.remove("is-visible");return;}
- n.classList.add("is-visible");n.setAttribute("role",n.classList.contains("error")?"alert":"status");
- if(!n.classList.contains("error"))toastTimer=setTimeout(()=>n.classList.remove("is-visible"),4200);
+ const n=$("appNotice");if(!n)return;
+ const text=n.textContent.trim(),show=!n.hidden&&!!text;
+ if(!show){clearTimeout(toastTimer);toastText="";setClass(n,"is-visible",false);return;}
+ setAttr(n,"role",n.classList.contains("error")?"alert":"status");
+ if(text===toastText)return;
+ toastText=text;clearTimeout(toastTimer);setClass(n,"is-visible",true);
+ if(!n.classList.contains("error"))toastTimer=setTimeout(()=>setClass(n,"is-visible",false),4200);
 }
 
 /* ---------- Icons in static content ---------- */
@@ -118,6 +127,7 @@ const SHORTCUT_ICON={inquiries:"inquiry",visits:"car",reminders:"clock",analytic
 function decorateStatic(){
  document.querySelectorAll(".dashboard-kpi-card").forEach(c=>{const k=Object.keys(KPI_ICON).find(x=>c.classList.contains(x));const el=c.querySelector(".dashboard-kpi-icon");if(k&&el&&!el.querySelector("svg"))el.innerHTML=icon(KPI_ICON[k],18);});
  document.querySelectorAll(".dashboard-shortcut").forEach(b=>{const el=b.querySelector(".shortcut-icon"),ar=b.querySelector(".shortcut-arrow");if(el&&!el.querySelector("svg"))el.innerHTML=icon(SHORTCUT_ICON[b.dataset.page]||"dashboard",18);if(ar&&!ar.querySelector("svg"))ar.innerHTML=icon("chevronRight",16);});
+ document.querySelectorAll("[data-inquiry-view]").forEach(b=>{if(!b.querySelector("svg"))b.insertAdjacentHTML("afterbegin",icon(b.dataset.inquiryView==="timeline"?"calendar":"inquiry",16));});
  document.querySelectorAll('[data-action="new-inquiry"]').forEach(b=>{if(b.querySelector("svg"))return;const g=[...b.childNodes].find(n=>(n.nodeType===1&&/[＋+]/.test(n.textContent))||(n.nodeType===3&&/^\s*[＋+]/.test(n.nodeValue)));if(g){if(g.nodeType===1)g.remove();else g.nodeValue=g.nodeValue.replace(/^\s*[＋+]\s*/,"");}b.insertAdjacentHTML("afterbegin",icon("plus",18));});
 }
 
@@ -144,7 +154,8 @@ function renderPipeline(){
  const closed=["NEW_ORDER","REPEAT_ORDER","LOSS_ORDER"];
  const stages=[["Total Inquiry",rows.length,"brand"],["Prospect & In Progress",rows.filter(x=>!closed.includes(x.status)).length,"info"],["Quotation Terbit",rows.filter(x=>x.quotation_status==="RELEASED").length,"violet"],["Purchase Order",rows.filter(x=>["NEW_ORDER","REPEAT_ORDER"].includes(x.status)).length,"success"],["Loss / Dibatalkan",rows.filter(x=>x.status==="LOSS_ORDER").length,"danger"]];
  const max=Math.max(1,rows.length);
- card.innerHTML='<div class="dashboard-section-heading"><div><h3>Sales Pipeline</h3><p class="muted">Konversi inquiry → quotation → purchase order</p></div></div><div class="pipeline-stages">'+stages.map(([l,v,t])=>'<div class="pipeline-stage"><span class="pipeline-label">'+l+'</span><span class="pipeline-track"><span class="pipeline-fill tone-'+t+'" style="width:'+Math.max(v?2:0,v/max*100)+'%"></span></span><strong>'+v+'</strong></div>').join("")+'</div>';
+ const html='<div class="dashboard-section-heading"><div><h3>Sales Pipeline</h3><p class="muted">Konversi inquiry → quotation → purchase order</p></div></div><div class="pipeline-stages">'+stages.map(([l,v,t])=>'<div class="pipeline-stage"><span class="pipeline-label">'+l+'</span><span class="pipeline-track"><span class="pipeline-fill tone-'+t+'" style="width:'+Math.max(v?2:0,v/max*100)+'%"></span></span><strong>'+v+'</strong></div>').join("")+'</div>';
+ if(card.innerHTML!==html)card.innerHTML=html;
 }
 
 /* ---------- Inquiry timeline (Gantt). Called by salesapp-v2.js renderInquiries(). ---------- */
@@ -164,8 +175,8 @@ function renderTimeline(el,list){
   const code=x.project_no||x.loss_no||x.prospect_no||"Inquiry",tone=STATUS_TONE[x.status]||"neutral";
   const s=parseDate(x.received_date)||parseDate(x.created_at)||today;let e=parseDate(x.deadline);const open=!e;if(!e){e=new Date(s);e.setDate(e.getDate()+30);}
   if(e<s)e=new Date(s);
-  const left=pct(s),right=pct(e),visible=right>0&&left<100,w=Math.max(1.5,right-left);
-  const bar=visible?'<button type="button" class="gantt-bar inquiry-timeline-card tone-'+tone+(open?" is-open-ended":"")+'" data-open="'+esc(x.id)+'" style="left:'+left+'%;width:'+w+'%" title="'+esc(code+" · "+(x.project_name||""))+'"><span class="gantt-dot"></span><span class="gantt-bar-label">'+esc(STATUS_LABEL[x.status]||x.status||"")+'</span></button>':'<span class="gantt-out">di luar rentang</span>';
+  const left=pct(s),right=pct(e),visible=right>0&&left<100,w=Math.max(1.5,right-left),narrow=w<9;
+  const bar=visible?'<button type="button" class="gantt-bar inquiry-timeline-card tone-'+tone+(open?" is-open-ended":"")+(narrow?" is-narrow":"")+'" data-open="'+esc(x.id)+'" style="left:'+left+'%;width:'+w+'%" title="'+esc(code+" · "+(x.project_name||""))+'"><span class="gantt-dot"></span><span class="gantt-bar-label">'+esc(STATUS_LABEL[x.status]||x.status||"")+'</span></button>':'<span class="gantt-out">di luar rentang</span>';
   return '<div class="gantt-row"><div class="gantt-label"><strong>'+esc(code)+'</strong><small>'+esc(x.project_name||x.customer||"")+'</small></div><div class="gantt-track">'+bar+'</div></div>';
  }).join("");
  const todayLine='<span class="gantt-today" style="left:'+pct(today)+'%"><em>Hari ini · '+today.toLocaleDateString("id-ID",{day:"numeric",month:"short"})+'</em></span>';
