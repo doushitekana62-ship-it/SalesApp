@@ -136,3 +136,22 @@ tbody tr:hover{background:var(--bg-subtle);cursor:pointer}
 /* Responsive safety: keep every legacy navigation target reachable without a hidden drawer trigger. */
 @media(max-width:1199px){.app-shell{grid-template-columns:240px minmax(0,1fr)}.sidebar{width:240px;padding-inline:12px}.main-area{grid-column:2;padding-inline:24px}.topbar{margin-inline:-24px}}
 @media(max-width:767px){.app-shell{display:block}.sidebar{position:relative;inset:auto;width:100%;height:auto;max-height:none;padding:12px 10px;overflow:visible}.brand-lockup{padding:0 6px 10px}.nav-caption,.sidebar-bottom{display:none}.sidebar nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}.nav-item{width:auto;min-width:max-content;min-height:38px;padding:0 12px;font-size:12px}.main-area{padding:0 16px 32px}.topbar{margin:0 -16px;padding:0 16px;min-height:64px}.topbar-actions{gap:6px}.app-connection,.record-year-control,.language-control{display:none}.page-view{padding-top:20px}.page-intro{align-items:flex-start;flex-direction:column}.page-intro h2{font-size:24px}.dashboard-hero{padding:24px;min-height:0}.dashboard-art-placeholder{display:none}.dashboard-content-grid{grid-template-columns:1fr}.kpi-grid,.dashboard-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.login-workroom{grid-template-columns:1fr}.login-brand-panel{display:none}.login-card{padding:36px 0}.two-col{grid-template-columns:1fr}}
+
+/* Audit corrections: preserve every navigation item at tablet widths and show truthful connection states. */
+@media(min-width:768px) and (max-width:1199px){
+ .sidebar{width:240px}
+ .nav-item:not(.active){display:flex}
+ .nav-item{font-size:12.5px;justify-content:flex-start}
+ .brand-lockup>div:last-child{display:block}
+ .nav-caption,.sidebar-bottom{display:block}
+}
+#retryConnection{display:inline-flex}
+.connection-status:before{animation:none;box-shadow:none}
+.connection-status[data-state="connected"]:before,
+.connection-status[data-state="ready"]:before{animation:sa-pulse 1.1s ease-out infinite;box-shadow:0 0 0 0 rgba(22,163,74,.45)}
+.connection-status[data-state="error"]:before,
+.connection-status[data-state="disconnected"]:before{background:var(--danger-500)}
+.connection-status[data-state="checking"]:before{background:var(--warning-500)}
+.connection-status[data-state="error"],
+.connection-status[data-state="disconnected"]{color:var(--danger-500)}
+.connection-status[data-state="checking"]{color:var(--warning-500)}
