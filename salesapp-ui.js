@@ -78,7 +78,9 @@ function moveIndicator(){
  const nav=$("mainNav"),ind=nav?.querySelector(".nav-indicator"),act=nav?.querySelector(".nav-item.active:not([hidden])");if(!ind)return;
  nav.querySelectorAll(".nav-item").forEach(b=>setAttr(b,"aria-current",b.classList.contains("active")?"page":null));
  if(!act){if(ind.style.opacity!=="0")ind.style.opacity="0";return;}
- const t="translateY("+act.offsetTop+"px)",h=act.offsetHeight+"px";
+ /* position relative to #mainNav (items live inside .nav-group, so offsetTop would be group-relative) */
+ const y=Math.round(act.getBoundingClientRect().top-nav.getBoundingClientRect().top);
+ const t="translateY("+y+"px)",h=act.offsetHeight+"px";
  if(ind.style.opacity!=="1")ind.style.opacity="1";if(ind.style.transform!==t)ind.style.transform=t;if(ind.style.height!==h)ind.style.height=h;
 }
 function buildSidebarChrome(){
@@ -143,14 +145,12 @@ const TAB_ICON={overview:"users",activity:"car",list:"bell",calendar:"calendar",
 function firstText(el){return [...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());}
 function decorateGlyphs(root){
  root.querySelectorAll(".btn,.schedule-tab,.reminder-tab,.quotation-subnav button").forEach(b=>{
-  if(b.dataset.uiGlyph)return;
   const t=firstText(b);let ic=null;
   if(t){for(const [re,name] of LEAD_GLYPHS){if(re.test(t.nodeValue)){t.nodeValue=t.nodeValue.replace(re,"");ic=name;break;}}}
   const tab=b.dataset.scheduleView||b.dataset.reminderView;if(tab)ic=TAB_ICON[tab]||ic;
-  if(ic&&!b.querySelector("svg"))b.insertAdjacentHTML("afterbegin",icon(ic,16));
+  if(ic&&!b.querySelector(":scope > svg.ui-icon:not(.ui-icon-trail)"))b.insertAdjacentHTML("afterbegin",icon(ic,16));
   const last=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.nodeValue.trim());
   if(last&&/\s*[↗→]\s*$/.test(last.nodeValue)){last.nodeValue=last.nodeValue.replace(/\s*[↗→]\s*$/,"");if(!b.querySelector(".ui-icon-trail"))b.insertAdjacentHTML("beforeend",icon("arrowUpRight",14,"ui-icon-trail"));}
-  b.dataset.uiGlyph="1";
  });
 }
 const KPI_SETS=[[".leads-kpi-card",["users","sparkles","flame","clock"],["brand","violet","danger","warning"]],["#page-analytics .kpi",["users","inquiry","package","money"],["brand","info","success","violet"]],["#page-users .kpi",["users","check","clock","xcircle"],["brand","success","warning","danger"]],[".vehicle-status-card",["car","calendar","pin","check"],["success","brand","warning","info"]]];

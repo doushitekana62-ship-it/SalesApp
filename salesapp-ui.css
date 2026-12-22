@@ -332,12 +332,12 @@ a.btn{text-decoration:none}
 .kpi:hover,.leads-kpi-card:hover,.vehicle-status-card:hover{border-color:var(--brand-100);box-shadow:var(--shadow-hover)}
 .kpi-chip{position:absolute;top:18px;right:18px;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--tone-bg,var(--brand-50));color:var(--tone,var(--brand-500));transition:background .2s var(--ease-out),color .2s var(--ease-out)}
 .kpi:hover .kpi-chip,.leads-kpi-card:hover .kpi-chip,.vehicle-status-card:hover .kpi-chip{background:var(--tone,var(--brand-500));color:#fff}
-.kpi>span,.leads-kpi-card>span,.vehicle-status-card>span{padding-right:44px;font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
+.kpi>span:not(.kpi-chip),.leads-kpi-card>span:not(.kpi-chip),.vehicle-status-card>span:not(.kpi-chip){padding-right:44px;font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
 .kpi strong,.leads-kpi-card strong,.vehicle-status-card strong{margin-top:8px;font-size:32px;line-height:38px;letter-spacing:-.8px;font-weight:700;color:var(--text-1)}
 .leads-kpi-card small,.kpi small{font-size:12px;line-height:16px;font-weight:500;color:var(--text-3)}
 .vehicle-status-card{flex-direction:row;align-items:center;gap:14px;padding:16px 18px}
 .vehicle-status-card .kpi-chip{position:static;width:40px;height:40px;order:-1}
-.vehicle-status-card>span{order:2;padding:0;font-size:12px;color:var(--text-3)}
+.vehicle-status-card>span:not(.kpi-chip){order:2;padding:0;font-size:12px;color:var(--text-3)}
 .vehicle-status-card strong{order:1;margin:0;font-size:20px;line-height:28px}
 .vehicle-status-card{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:14px;row-gap:0}
 .vehicle-status-card .kpi-chip{grid-row:1/3}
@@ -405,6 +405,7 @@ a.btn{text-decoration:none}
 .employee-overview-card.is-active-today .employee-card-state{border:0;background:var(--success-50);color:var(--success-500)}
 .employee-overview-card.is-active-today{border-color:rgba(22,163,74,.35)}
 .employee-card-summary{color:var(--text-2);font-weight:400}
+.employee-overview-card:has(.employee-card-add) .employee-card-identity{padding-right:92px}
 .employee-card-add{position:absolute;top:12px;right:12px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--brand-600);font-size:12px;font-weight:600;cursor:pointer}
 .daily-plan-footnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;font-size:12px;color:var(--text-3)}
 .plan-legend-dot{width:8px;height:8px;border-radius:50%;background:var(--border-strong)}
@@ -472,6 +473,9 @@ a.btn{text-decoration:none}
 #page-account .notification-list .notification-item,#page-account .notification-item{padding:12px 14px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px}
 .account-leave-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.detail-item{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle)}
+.detail-label{font-size:12px;line-height:16px;font-weight:500;color:var(--text-3)}
+.detail-item strong{font-size:13px;line-height:18px;font-weight:600;color:var(--text-1);overflow-wrap:anywhere}
 .leave-actions{display:flex;gap:8px;margin-top:8px}
 .manager-routing-panel{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .table-actions{display:flex;gap:6px}
